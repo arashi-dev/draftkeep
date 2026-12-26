@@ -1,12 +1,12 @@
 [package]
-name = "typing-mirror"
+name = "draftkeep"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.92"
-description = "Local-only, encrypted cross-platform typing backup mirror."
+description = "Local-only, encrypted cross-platform safekeeping for everything you type."
 
 [lib]
-name = "typing_mirror_lib"
+name = "draftkeep_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

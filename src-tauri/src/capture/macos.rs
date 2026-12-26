@@ -82,7 +82,7 @@ impl CaptureBackend for MacosCaptureBackend {
         // Monitor Secure Input transitions and permission changes without crashing when grants are missing.
         // Full AXUIElement text reads & CGEventTap run loop are gated by TCC grants on macOS hosts.
         let handle = thread::Builder::new()
-            .name("typing-mirror-macos-monitor".to_string())
+            .name("draftkeep-macos-monitor".to_string())
             .spawn(move || {
                 let mut prev_secure = unsafe { IsSecureEventInputEnabled() != 0 };
                 let mut current = last_status;
@@ -152,7 +152,7 @@ fn inspect_macos_permissions(mode: CaptureMode) -> PlatformStatus {
                 } else {
                     PermissionState::Missing
                 },
-                guidance: "Enable Typing Mirror under System Settings -> Privacy & Security -> Accessibility."
+                guidance: "Enable Draftkeep under System Settings -> Privacy & Security -> Accessibility."
                     .to_string(),
             },
             PermissionEntry {
@@ -162,7 +162,7 @@ fn inspect_macos_permissions(mode: CaptureMode) -> PlatformStatus {
                 } else {
                     PermissionState::Missing
                 },
-                guidance: "Enable Typing Mirror under System Settings -> Privacy & Security -> Input Monitoring for fallback capture and Enter boundary detection."
+                guidance: "Enable Draftkeep under System Settings -> Privacy & Security -> Input Monitoring for fallback capture and Enter boundary detection."
                     .to_string(),
             },
         ],

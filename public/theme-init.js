@@ -1,6 +1,6 @@
 (() => {
   try {
-    const stored = localStorage.getItem("typing-mirror-theme");
+    const stored = localStorage.getItem("draftkeep-theme");
     const mode =
       stored === "light" || stored === "dark" || stored === "system"
         ? stored

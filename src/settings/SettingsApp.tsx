@@ -197,7 +197,7 @@ function SettingsShell() {
         <div className="space-y-2 px-1.5 pb-3 pt-1">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-semibold tracking-tight">
-              Typing Mirror
+              Draftkeep
             </span>
           </div>
           <Badge variant={status?.paused ? "warning" : "success"}>

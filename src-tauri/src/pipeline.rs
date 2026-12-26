@@ -101,7 +101,7 @@ impl PipelineHandle {
 
         let worker_state = Arc::clone(&state);
         let join = thread::Builder::new()
-            .name("typing-mirror-pipeline".to_string())
+            .name("draftkeep-pipeline".to_string())
             .spawn(move || {
                 let mut gate = PrivacyGate::new(Arc::new(initial_config.privacy.clone()), self_pid)
                     .expect("validated initial privacy config must compile");
@@ -552,8 +552,8 @@ mod tests {
             .unwrap()
             .as_nanos();
         std::env::temp_dir()
-            .join(format!("typing-mirror-pipe-{}-{}-{}", label, std::process::id(), nanos))
-            .join("mirror.db")
+            .join(format!("draftkeep-pipe-{}-{}-{}", label, std::process::id(), nanos))
+            .join("draftkeep.db")
     }
 
     fn ctx(app: &str, title: &str, pid: u32) -> FocusContext {

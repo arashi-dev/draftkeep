@@ -245,7 +245,7 @@ export function StorageTab({ config, onSave }: StorageTabProps) {
                 Launch automatically on login
               </Label>
               <p className="text-[11px] text-muted-foreground">
-                Starts Typing Mirror quietly in your system tray when you sign in.
+                Starts Draftkeep quietly in your system tray when you sign in.
               </p>
             </div>
             <Switch

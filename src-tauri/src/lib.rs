@@ -42,7 +42,7 @@ pub fn run() {
                 .app_data_dir()
                 .map_err(|e| format!("Failed to resolve app_data_dir: {}", e))?;
             let config_path = config_dir.join("config.json");
-            let db_path = data_dir.join("typing-mirror.db");
+            let db_path = data_dir.join("draftkeep.db");
 
             let loaded = AppConfig::load_or_default(&config_path);
             let initial_cfg = Arc::new(loaded.config);
@@ -100,7 +100,7 @@ pub fn run() {
                 None::<&str>,
             )?;
             let sep = PredefinedMenuItem::separator(app)?;
-            let mi_quit = MenuItem::with_id(app, "quit", "Quit Typing Mirror", true, None::<&str>)?;
+            let mi_quit = MenuItem::with_id(app, "quit", "Quit Draftkeep", true, None::<&str>)?;
             let menu = Menu::with_items(
                 app,
                 &[&mi_overlay, &mi_settings, &mi_pause, &mi_wipe, &sep, &mi_quit],
@@ -113,9 +113,9 @@ pub fn run() {
                     active_icon
                 })
                 .tooltip(if starts_paused {
-                    "Typing Mirror (Paused)"
+                    "Draftkeep (Paused)"
                 } else {
-                    "Typing Mirror (Active)"
+                    "Draftkeep (Active)"
                 })
                 .menu(&menu)
                 .show_menu_on_left_click(false)
@@ -181,5 +181,5 @@ pub fn run() {
             update_config,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running typing-mirror application");
+        .expect("error while running draftkeep application");
 }

@@ -43,7 +43,7 @@ impl CaptureBackend for WaylandCaptureBackend {
         self.running.store(true, Ordering::SeqCst);
         let running = Arc::clone(&self.running);
         let thread = thread::Builder::new()
-            .name("typing-mirror-atspi-wayland".to_string())
+            .name("draftkeep-atspi-wayland".to_string())
             .spawn(move || {
                 let rt = tokio::runtime::Builder::new_current_thread()
                     .enable_all()

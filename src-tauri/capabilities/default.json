@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Minimal local-only capability ACL for Typing Mirror (zero network, shell, or arbitrary filesystem permissions).",
+  "description": "Minimal local-only capability ACL for Draftkeep (zero network, shell, or arbitrary filesystem permissions).",
   "windows": ["overlay", "settings"],
   "permissions": [
     "core:default",

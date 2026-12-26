@@ -660,8 +660,8 @@ mod tests {
             .unwrap()
             .as_nanos();
         std::env::temp_dir()
-            .join(format!("typing-mirror-db-{}-{}-{}", label, std::process::id(), nanos))
-            .join("mirror.db")
+            .join(format!("draftkeep-db-{}-{}-{}", label, std::process::id(), nanos))
+            .join("draftkeep.db")
     }
 
     fn sample_draft(ctx_key: &str, app: &str, title: &str, content: &str, ts: i64) -> DraftPayload {

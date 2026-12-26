@@ -919,6 +919,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "draftkeep"
+version = "0.1.0"
+dependencies = [
+ "atspi",
+ "cc",
+ "crossbeam-channel",
+ "futures-util",
+ "getrandom 0.4.4",
+ "globset",
+ "hex",
+ "keyring",
+ "libsqlite3-sys",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sqlite3mc-src",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-clipboard-manager",
+ "tauri-plugin-global-shortcut",
+ "tokio",
+ "unicode-segmentation",
+ "windows",
+ "x11rb 0.14.0",
+]
+
+[[package]]
 name = "dtoa"
 version = "1.0.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4115,34 +4143,6 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
-
-[[package]]
-name = "typing-mirror"
-version = "0.1.0"
-dependencies = [
- "atspi",
- "cc",
- "crossbeam-channel",
- "futures-util",
- "getrandom 0.4.4",
- "globset",
- "hex",
- "keyring",
- "libsqlite3-sys",
- "rusqlite",
- "serde",
- "serde_json",
- "sqlite3mc-src",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-clipboard-manager",
- "tauri-plugin-global-shortcut",
- "tokio",
- "unicode-segmentation",
- "windows",
- "x11rb 0.14.0",
-]
 
 [[package]]
 name = "uds_windows"

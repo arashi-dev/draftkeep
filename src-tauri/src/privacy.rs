@@ -204,7 +204,7 @@ mod tests {
         let gate = PrivacyGate::new(Arc::new(PrivacyConfig::default()), 999).unwrap();
         assert_eq!(
             gate.evaluate(
-                &ctx("typing-mirror", "typing-mirror.exe", "Search", 999),
+                &ctx("draftkeep", "draftkeep.exe", "Search", 999),
                 FieldVerification::VerifiedNonPassword,
                 false
             ),

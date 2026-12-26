@@ -95,14 +95,14 @@ impl CaptureBackend for WindowsCaptureBackend {
         self.running.store(true, Ordering::SeqCst);
         let running_worker = Arc::clone(&self.running);
         let worker_thread = thread::Builder::new()
-            .name("typing-mirror-win-uia".to_string())
+            .name("draftkeep-win-uia".to_string())
             .spawn(move || run_uia_worker(raw_rx, tx, running_worker))
             .map_err(|e| format!("Failed to spawn Windows UIA worker: {}", e))?;
 
         let running_hook = Arc::clone(&self.running);
         let hook_tid = Arc::clone(&self.hook_tid);
         let hook_thread = thread::Builder::new()
-            .name("typing-mirror-win-hook".to_string())
+            .name("draftkeep-win-hook".to_string())
             .spawn(move || run_hook_loop(running_hook, hook_tid))
             .map_err(|e| format!("Failed to spawn Windows keyboard hook thread: {}", e))?;
 

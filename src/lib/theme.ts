@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { api, type ThemeMode } from "./tauri";
 
-export const THEME_STORAGE_KEY = "typing-mirror-theme";
+export const THEME_STORAGE_KEY = "draftkeep-theme";
 
 function normalizeThemeMode(value: unknown): ThemeMode {
   return value === "light" || value === "dark" || value === "system"

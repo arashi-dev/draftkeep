@@ -82,7 +82,7 @@ export function PrivacyTab({ config, onSave }: PrivacyTabProps) {
       <Alert variant="neutral">
         <ShieldCheck className="text-success" />
         <AlertDescription>
-          Typing Mirror excludes its own process ID automatically, so searches in the Quick Overlay and edits in Settings are never recorded.
+          Draftkeep excludes its own process ID automatically, so searches in the Quick Overlay and edits in Settings are never recorded.
         </AlertDescription>
       </Alert>
 

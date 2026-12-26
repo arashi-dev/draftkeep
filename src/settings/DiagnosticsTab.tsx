@@ -96,7 +96,7 @@ export function DiagnosticsTab({ status, onRefresh }: DiagnosticsTabProps) {
             <div>
               <AlertTitle>Encrypted storage unavailable</AlertTitle>
               <AlertDescription>
-                Capture is paused because Typing Mirror refuses plaintext fallback: {status.storage_error}
+                Capture is paused because Draftkeep refuses plaintext fallback: {status.storage_error}
               </AlertDescription>
             </div>
           </Alert>

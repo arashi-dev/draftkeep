@@ -38,7 +38,7 @@ impl CaptureBackend for X11CaptureBackend {
         self.running.store(true, Ordering::SeqCst);
         let running = Arc::clone(&self.running);
         let handle = thread::Builder::new()
-            .name("typing-mirror-atspi-x11".to_string())
+            .name("draftkeep-atspi-x11".to_string())
             .spawn(move || {
                 let rt = tokio::runtime::Builder::new_current_thread()
                     .enable_all()

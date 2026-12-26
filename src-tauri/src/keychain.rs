@@ -1,6 +1,6 @@
 use std::fmt;
 
-pub const KEYRING_SERVICE: &str = "com.typingmirror.app";
+pub const KEYRING_SERVICE: &str = "com.draftkeep.app";
 pub const KEYRING_ACCOUNT: &str = "database-master-key-v1";
 pub const KEY_BYTES_LEN: usize = 32;
 

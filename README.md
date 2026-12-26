@@ -1,8 +1,8 @@
-# Typing Mirror
+# Draftkeep
 
-A local-only, encrypted cross-platform typing backup mirror built with **Tauri v2** and **Rust** (thin vanilla JS UI, zero outbound network permissions).
+A local-only, encrypted cross-platform safekeeping tool for everything you type, built with **Tauri v2** and **Rust** (thin vanilla JS UI, zero outbound network permissions).
 
-Typing Mirror persists text as you type so drafts and sent messages survive app crashes, unexpected reloads, deletions right after sending, and accidental clears — without waiting for an explicit `Copy` command.
+Draftkeep persists text as you type so drafts and sent messages survive app crashes, unexpected reloads, deletions right after sending, and accidental clears — without waiting for an explicit `Copy` command.
 
 ## Architecture
 
@@ -24,7 +24,7 @@ Typing Mirror persists text as you type so drafts and sent messages survive app 
 
 - Zero outbound network capability: `src-tauri/capabilities/default.json` grants no HTTP, fetch, shell, or arbitrary filesystem permissions, and the WebView CSP sets `connect-src 'none'`.
 - Encrypted at rest via SQLite3 Multiple Ciphers (ChaCha20) with a 256-bit random key stored in the native OS credential store.
-- Self-excluded by process ID: Typing Mirror never captures its own overlay or settings inputs.
+- Self-excluded by process ID: Draftkeep never captures its own overlay or settings inputs.
 - Immediate panic wipes: **Wipe Last 5 Minutes** and **Wipe All History** purge entries, clear matching in-memory buffers, rebuild FTS5 (on Wipe All), and truncate the WAL.
 
 ## Default Hotkeys

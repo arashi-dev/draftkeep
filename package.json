@@ -1,9 +1,9 @@
 {
-  "name": "typing-mirror",
+  "name": "draftkeep",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Local-only, encrypted cross-platform typing backup mirror built with Tauri v2 and Rust.",
+  "description": "Local-only, encrypted cross-platform safekeeping for everything you type, built with Tauri v2 and Rust.",
   "scripts": {
     "tauri": "cargo tauri",
     "dev": "cargo tauri dev",

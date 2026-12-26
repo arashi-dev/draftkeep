@@ -507,7 +507,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         std::env::temp_dir()
-            .join(format!("typing-mirror-cfg-{}-{}-{}", label, std::process::id(), nanos))
+            .join(format!("draftkeep-cfg-{}-{}-{}", label, std::process::id(), nanos))
             .join("config.json")
     }
 
