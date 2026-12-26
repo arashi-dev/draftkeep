@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAFAF8"/>
+      <stop offset="100%" stop-color="#EAEAE5"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#C8C8CE" stop-opacity="0.88"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)" stroke="#D4D4D8" stroke-width="2"/>
+  <rect x="19" y="19" width="474" height="474" rx="109" fill="none" stroke="url(#rim)" stroke-width="2"/>
+
+  <!-- Stacked kept draft bars sitting safely inside the tray -->
+  <rect x="172" y="132" width="168" height="36" rx="18" fill="#A1A1AA" opacity="0.45"/>
+  <rect x="172" y="190" width="168" height="36" rx="18" fill="#52525B" opacity="0.72"/>
+  <!-- Active newest draft line + vertical emerald typing caret -->
+  <rect x="172" y="248" width="132" height="38" rx="19" fill="#18181B"/>
+  <rect x="318" y="242" width="22" height="50" rx="11" fill="#10B981"/>
+
+  <!-- Bold ink-black U-shaped Keep cradle / tray -->
+  <path d="M 106 226 L 106 316 C 106 352 134 380 170 380 L 342 380 C 378 380 406 352 406 316 L 406 226"
+        fill="none" stroke="#18181B" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
