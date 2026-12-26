@@ -61,6 +61,23 @@ jobs:
             exit 1
           fi
 
+      - name: Install Tauri CLI for signing key validation
+        run: npm ci --ignore-scripts
+
+      - name: Validate signing key and password
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          TMP_FILE=$(mktemp)
+          printf "draftkeep-signing-check\n" > "$TMP_FILE"
+          if ! npx tauri signer sign "$TMP_FILE" > /dev/null; then
+            rm -f "$TMP_FILE" "$TMP_FILE.sig"
+            echo "::error::Updater signing key check failed. Ensure TAURI_SIGNING_PRIVATE_KEY_PASSWORD is set to match your encrypted private key."
+            exit 1
+          fi
+          rm -f "$TMP_FILE" "$TMP_FILE.sig"
+
   publish-tauri:
     name: Build & publish (${{ matrix.label }})
     needs: verify-release

@@ -5,10 +5,9 @@ use crate::capture::{
     PermissionState, PlatformStatus,
 };
 use atspi::events::object::TextChangedEvent;
-use atspi::events::EventInterfaces;
 use atspi::proxy::accessible::AccessibleProxy;
 use atspi::proxy::text::TextProxy;
-use atspi::{AccessibilityConnection, Event, Role, State};
+use atspi::{AccessibilityConnection, Role};
 use crossbeam_channel::Sender;
 use futures_util::StreamExt;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -92,16 +91,20 @@ pub(crate) async fn run_atspi_loop(tx: Sender<CaptureEvent>, running: Arc<Atomic
         let Some(next) = events.next().await else {
             break;
         };
-        let Ok(Event::Object(obj)) = next else {
+        let Ok(event) = next else {
             continue;
         };
-        let Ok(text_ev) = TextChangedEvent::try_from(obj) else {
+        let Ok(text_ev) = TextChangedEvent::try_from(event) else {
             continue;
         };
-        let item = text_ev.item();
+        let item = &text_ev.item;
+        let Some(dest) = item.name() else {
+            continue;
+        };
+        let path = item.path();
         let Ok(accessible) = AccessibleProxy::builder(zbus_conn)
-            .destination(item.name.clone())
-            .and_then(|b| b.path(item.path.clone()))
+            .destination(dest.as_str())
+            .and_then(|b| b.path(path.as_str()))
             .map(|b| b.build())
         else {
             continue;
@@ -111,23 +114,19 @@ pub(crate) async fn run_atspi_loop(tx: Sender<CaptureEvent>, running: Arc<Atomic
         };
 
         let role = accessible.get_role().await.ok();
-        let states = accessible.get_state().await.ok();
-        let is_password = role == Some(Role::PasswordText)
-            || states
-                .map(|s| s.contains(State::Protected))
-                .unwrap_or(false);
+        let is_password = role == Some(Role::PasswordText);
 
         let app_name = accessible
             .name()
             .await
-            .unwrap_or_else(|_| item.name.to_string());
+            .unwrap_or_else(|_| dest.to_string());
 
         let ctx = FocusContext {
-            app_id: item.name.to_string().to_lowercase(),
-            process_name: item.name.to_string(),
+            app_id: dest.as_str().to_lowercase(),
+            process_name: dest.to_string(),
             window_title: app_name,
             window_handle_id: 0,
-            element_id: Some(item.path.to_string()),
+            element_id: Some(path.as_str().to_string()),
             process_id: None,
         };
 
@@ -143,12 +142,12 @@ pub(crate) async fn run_atspi_loop(tx: Sender<CaptureEvent>, running: Arc<Atomic
         }
 
         let text = match TextProxy::builder(zbus_conn)
-            .destination(item.name.clone())
-            .and_then(|b| b.path(item.path.clone()))
+            .destination(dest.as_str())
+            .and_then(|b| b.path(path.as_str()))
         {
             Ok(builder) => match builder.build().await {
                 Ok(tp) => {
-                    let count = tp.character_count().await.unwrap_or(0).min(256 * 1024);
+                    let count = tp.character_count().await.unwrap_or(0).clamp(0, 256 * 1024);
                     tp.get_text(0, count).await.ok()
                 }
                 Err(_) => None,
@@ -157,10 +156,15 @@ pub(crate) async fn run_atspi_loop(tx: Sender<CaptureEvent>, running: Arc<Atomic
         };
 
         if let Some(content) = text {
+            let verification = if role.is_some() {
+                FieldVerification::VerifiedNonPassword
+            } else {
+                FieldVerification::Unverified
+            };
             let _ = tx.try_send(CaptureEvent::TextState {
                 context: ctx,
                 text: content,
-                verification: FieldVerification::VerifiedNonPassword,
+                verification,
                 is_sensitive: false,
                 timestamp_ms: now_ms(),
             });
