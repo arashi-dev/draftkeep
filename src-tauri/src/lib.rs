@@ -9,9 +9,10 @@ pub mod sessionizer;
 pub mod storage;
 
 use commands::{
-    build_app_status, copy_entry, delete_entry, get_config, get_entry, get_status,
-    open_settings_window, register_hotkeys, search_entries, set_entry_pinned, set_paused,
-    toggle_overlay, update_config, update_tray_visuals, wipe_all, wipe_recent, AppState, TRAY_ID,
+    apply_native_theme, build_app_status, copy_entry, delete_entry, get_config, get_entry,
+    get_status, open_settings_window, register_hotkeys, search_entries, set_entry_pinned,
+    set_paused, set_theme, toggle_overlay, update_config, update_tray_visuals, wipe_all,
+    wipe_recent, AppState, TRAY_ID,
 };
 use config::AppConfig;
 use keychain::{get_or_create_db_key, OsKeyringStore};
@@ -76,6 +77,8 @@ pub fn run() {
                 active_icon: active_icon.clone(),
                 paused_icon: paused_icon.clone(),
             });
+
+            apply_native_theme(app.handle(), initial_cfg.theme);
 
             // Build system tray menu
             let mi_overlay =
@@ -173,6 +176,7 @@ pub fn run() {
             wipe_all,
             get_status,
             set_paused,
+            set_theme,
             get_config,
             update_config,
         ])

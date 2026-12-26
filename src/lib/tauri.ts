@@ -1,0 +1,171 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+
+export type ThemeMode = "system" | "light" | "dark";
+export type PolicyMode = "tiered" | "blocklist_only" | "allowlist_only";
+export type MatchField = "app_id" | "process_name" | "window_title" | "any";
+
+export interface RulePattern {
+  field: MatchField;
+  pattern: string;
+}
+
+export interface PrivacyConfig {
+  policy_mode: PolicyMode;
+  exclude_password_managers: boolean;
+  exclude_terminals: boolean;
+  exclude_incognito_windows: boolean;
+  allow_unverified_fallback: boolean;
+  explicit_blocklist: RulePattern[];
+  fallback_allowlist: RulePattern[];
+  global_allowlist: RulePattern[];
+  password_manager_rules: RulePattern[];
+  terminal_rules: RulePattern[];
+  incognito_rules: RulePattern[];
+}
+
+export interface AppConfig {
+  version: number;
+  theme: ThemeMode;
+  privacy: PrivacyConfig;
+  idle_timeout_secs: number;
+  shrink_min_chars: number;
+  shrink_ratio_percent: number;
+  retention_days: number;
+  max_db_size_mb: number;
+  autostart: boolean;
+  summon_hotkey: string;
+  pause_hotkey: string;
+}
+
+export interface SearchFilters {
+  app_id: string | null;
+  pinned_only: boolean;
+  since_ms: number | null;
+  until_ms: number | null;
+}
+
+export interface EntrySummary {
+  id: number;
+  app_id: string;
+  process_name: string;
+  window_title: string;
+  preview: string;
+  char_count: number;
+  verification: string;
+  is_live: boolean;
+  boundary_reason: string | null;
+  is_pinned: boolean;
+  created_at_ms: number;
+  updated_at_ms: number;
+}
+
+export interface EntryDetail {
+  id: number;
+  context_key: string;
+  app_id: string;
+  process_name: string;
+  window_title: string;
+  content: string;
+  verification: string;
+  is_live: boolean;
+  boundary_reason: string | null;
+  is_pinned: boolean;
+  created_at_ms: number;
+  updated_at_ms: number;
+}
+
+export interface StorageStats {
+  total_entries: number;
+  live_entries: number;
+  pinned_entries: number;
+  db_size_bytes: number;
+  cipher_version: string;
+}
+
+export type CaptureMode = "hybrid_full" | "accessibility_only" | "inactive";
+export type PermissionState =
+  | "granted"
+  | "missing"
+  | "not_required"
+  | "unknown";
+
+export interface PermissionEntry {
+  name: string;
+  state: PermissionState;
+  guidance: string;
+}
+
+export interface PlatformStatus {
+  platform: string;
+  session: string;
+  mode: CaptureMode;
+  permissions: PermissionEntry[];
+  notices: string[];
+}
+
+export interface AppStatus {
+  paused: boolean;
+  platform_status: PlatformStatus;
+  storage_error: string | null;
+  config_notice: string | null;
+  startup_recovered: number;
+  stats: StorageStats | null;
+}
+
+export const api = {
+  searchEntries(
+    query: string,
+    filters: SearchFilters,
+    limit: number,
+    offset: number
+  ): Promise<EntrySummary[]> {
+    return invoke("search_entries", { query, filters, limit, offset });
+  },
+  getEntry(id: number): Promise<EntryDetail | null> {
+    return invoke("get_entry", { id });
+  },
+  copyEntry(id: number): Promise<void> {
+    return invoke("copy_entry", { id });
+  },
+  setEntryPinned(id: number, pinned: boolean): Promise<boolean> {
+    return invoke("set_entry_pinned", { id, pinned });
+  },
+  deleteEntry(id: number): Promise<boolean> {
+    return invoke("delete_entry", { id });
+  },
+  wipeRecent(minutes: number): Promise<number> {
+    return invoke("wipe_recent", { minutes });
+  },
+  wipeAll(): Promise<number> {
+    return invoke("wipe_all");
+  },
+  getStatus(): Promise<AppStatus> {
+    return invoke("get_status");
+  },
+  setPaused(paused: boolean): Promise<AppStatus> {
+    return invoke("set_paused", { paused });
+  },
+  setTheme(theme: ThemeMode): Promise<ThemeMode> {
+    return invoke("set_theme", { theme });
+  },
+  getConfig(): Promise<AppConfig> {
+    return invoke("get_config");
+  },
+  updateConfig(config: AppConfig): Promise<AppConfig> {
+    return invoke("update_config", { config });
+  },
+  hideCurrentWindow(): Promise<void> {
+    return getCurrentWindow().hide();
+  },
+  onOverlayOpened(handler: () => void): Promise<UnlistenFn> {
+    return listen("overlay-opened", () => handler());
+  },
+  onStatusChanged(handler: (status: AppStatus) => void): Promise<UnlistenFn> {
+    return listen<AppStatus>("status-changed", (ev) => handler(ev.payload));
+  },
+  onThemeChanged(handler: (theme: ThemeMode) => void): Promise<UnlistenFn> {
+    return listen<ThemeMode>("theme-changed", (ev) => handler(ev.payload));
+  },
+};

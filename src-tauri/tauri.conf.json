@@ -4,7 +4,10 @@
   "version": "0.1.0",
   "identifier": "com.typingmirror.app",
   "build": {
-    "frontendDist": "../ui"
+    "beforeDevCommand": "npm run ui:dev",
+    "beforeBuildCommand": "npm run ui:build",
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../dist"
   },
   "app": {
     "withGlobalTauri": true,
@@ -13,13 +16,16 @@
         "label": "overlay",
         "title": "Typing Mirror",
         "url": "overlay.html",
-        "width": 560,
-        "height": 420,
+        "width": 720,
+        "height": 460,
+        "minWidth": 560,
+        "minHeight": 380,
         "visible": false,
         "decorations": false,
+        "transparent": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
-        "resizable": false,
+        "resizable": true,
         "center": true,
         "focus": true
       }

@@ -1,5 +1,5 @@
 use crate::capture::PlatformStatus;
-use crate::config::AppConfig;
+use crate::config::{AppConfig, ThemeMode};
 use crate::pipeline::PipelineHandle;
 use crate::storage::{EntryDetail, EntrySummary, SearchFilters, StorageStats};
 use serde::{Deserialize, Serialize};
@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tauri::image::Image;
 use tauri::tray::TrayIcon;
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, State, Theme, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
@@ -74,13 +74,29 @@ pub fn update_tray_visuals(app: &AppHandle, state: &AppState, paused: bool) {
     let _ = app.emit("status-changed", build_app_status(state));
 }
 
+pub fn to_tauri_theme(mode: ThemeMode) -> Option<Theme> {
+    match mode {
+        ThemeMode::System => None,
+        ThemeMode::Light => Some(Theme::Light),
+        ThemeMode::Dark => Some(Theme::Dark),
+    }
+}
+
+pub fn apply_native_theme(app: &AppHandle, mode: ThemeMode) {
+    let native = to_tauri_theme(mode);
+    for label in [OVERLAY_LABEL, SETTINGS_LABEL] {
+        if let Some(win) = app.get_webview_window(label) {
+            let _ = win.set_theme(native);
+        }
+    }
+}
+
 pub fn toggle_overlay(app: &AppHandle) {
     if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
         let visible = win.is_visible().unwrap_or(false);
         if visible {
             let _ = win.hide();
         } else {
-            let _ = win.center();
             let _ = win.show();
             let _ = win.set_focus();
             let _ = win.emit("overlay-opened", ());
@@ -89,17 +105,25 @@ pub fn toggle_overlay(app: &AppHandle) {
 }
 
 pub fn open_settings_window(app: &AppHandle) {
+    let theme = app.state::<AppState>().config.lock().unwrap().theme;
+    let native = to_tauri_theme(theme);
     if let Some(win) = app.get_webview_window(SETTINGS_LABEL) {
+        let _ = win.set_theme(native);
         let _ = win.show();
         let _ = win.set_focus();
         return;
     }
-    let _ = WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App("settings.html".into()))
-        .title("Typing Mirror — History & Settings")
-        .inner_size(960.0, 660.0)
-        .min_inner_size(760.0, 520.0)
-        .center()
-        .build();
+    if let Ok(win) =
+        WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App("settings.html".into()))
+            .title("Typing Mirror — History & Settings")
+            .inner_size(960.0, 660.0)
+            .min_inner_size(760.0, 520.0)
+            .theme(native)
+            .center()
+            .build()
+    {
+        let _ = win.set_theme(native);
+    }
 }
 
 pub fn register_hotkeys(app: &AppHandle, config: &AppConfig) -> Result<(), String> {
@@ -204,6 +228,21 @@ pub fn set_paused(
 }
 
 #[tauri::command]
+pub fn set_theme(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    theme: ThemeMode,
+) -> Result<ThemeMode, String> {
+    let mut updated = state.config.lock().unwrap().as_ref().clone();
+    updated.theme = theme;
+    updated.save_atomic(&state.config_path)?;
+    *state.config.lock().unwrap() = Arc::new(updated);
+    apply_native_theme(&app, theme);
+    let _ = app.emit("theme-changed", theme);
+    Ok(theme)
+}
+
+#[tauri::command]
 pub fn get_config(state: State<'_, AppState>) -> AppConfig {
     state.config.lock().unwrap().as_ref().clone()
 }
@@ -242,10 +281,15 @@ pub fn update_config(
         }
     }
 
+    let theme_changed = prev.theme != config.theme;
     config.save_atomic(&state.config_path)?;
     let arc_cfg = Arc::new(config.clone());
     state.pipeline.reload_config(Arc::clone(&arc_cfg))?;
     *state.config.lock().unwrap() = arc_cfg;
+    if theme_changed {
+        apply_native_theme(&app, config.theme);
+        let _ = app.emit("theme-changed", config.theme);
+    }
     if hotkeys_changed {
         *state.hotkey_notice.lock().unwrap() = None;
     }

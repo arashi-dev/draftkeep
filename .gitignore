@@ -2,8 +2,9 @@
 src-tauri/target/
 src-tauri/gen/
 
-# Node
+# Node / Vite
 node_modules/
+dist/
 
 # Local runtime data (never commit databases or recovered backups)
 *.db

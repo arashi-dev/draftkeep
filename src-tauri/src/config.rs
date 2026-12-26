@@ -130,10 +130,26 @@ impl Default for PrivacyConfig {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ThemeMode {
+    System,
+    Light,
+    Dark,
+}
+
+impl Default for ThemeMode {
+    fn default() -> Self {
+        Self::System
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppConfig {
     #[serde(default = "default_version")]
     pub version: u32,
+    #[serde(default)]
+    pub theme: ThemeMode,
     #[serde(default)]
     pub privacy: PrivacyConfig,
     #[serde(default = "default_idle_timeout_secs")]
@@ -158,6 +174,7 @@ impl Default for AppConfig {
     fn default() -> Self {
         Self {
             version: CONFIG_VERSION,
+            theme: ThemeMode::default(),
             privacy: PrivacyConfig::default(),
             idle_timeout_secs: DEFAULT_IDLE_TIMEOUT_SECS,
             shrink_min_chars: DEFAULT_SHRINK_MIN_CHARS,
@@ -504,7 +521,32 @@ mod tests {
         assert!(cfg.privacy.exclude_terminals);
         assert!(cfg.privacy.exclude_incognito_windows);
         assert!(!cfg.privacy.allow_unverified_fallback);
+        assert_eq!(cfg.theme, ThemeMode::System);
         assert_eq!(cfg.retention_days, 14);
+    }
+
+    #[test]
+    fn theme_mode_defaults_for_legacy_json_and_round_trips() {
+        let legacy_path = temp_config_path("legacy-theme");
+        fs::create_dir_all(legacy_path.parent().unwrap()).unwrap();
+        let legacy_json = r#"{"version":1,"retention_days":21}"#;
+        fs::write(&legacy_path, legacy_json).unwrap();
+
+        let loaded_legacy = AppConfig::load_or_default(&legacy_path);
+        assert!(loaded_legacy.notice.is_none());
+        assert_eq!(loaded_legacy.config.theme, ThemeMode::System);
+        assert_eq!(loaded_legacy.config.retention_days, 21);
+
+        for mode in [ThemeMode::Light, ThemeMode::Dark, ThemeMode::System] {
+            let mut cfg = AppConfig::default();
+            cfg.theme = mode;
+            cfg.save_atomic(&legacy_path).unwrap();
+            let reloaded = AppConfig::load_or_default(&legacy_path);
+            assert!(reloaded.notice.is_none());
+            assert_eq!(reloaded.config.theme, mode);
+        }
+
+        let _ = fs::remove_dir_all(legacy_path.parent().unwrap());
     }
 
     #[test]
