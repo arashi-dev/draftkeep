@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Typing Mirror — History &amp; Settings</title>
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body>
+    <div class="app-layout">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-name">Typing Mirror</div>
+          <div id="sidebar-status" class="status-badge">Loading...</div>
+        </div>
+        <nav class="nav">
+          <button class="nav-btn active" data-tab="history">History</button>
+          <button class="nav-btn" data-tab="privacy">Privacy Gate</button>
+          <button class="nav-btn" data-tab="storage">Storage &amp; Hotkeys</button>
+          <button class="nav-btn" data-tab="diagnostics">Diagnostics</button>
+        </nav>
+        <div class="sidebar-footer">
+          <button id="toggle-pause-btn" class="btn btn-secondary">Pause Capture</button>
+          <button id="wipe-recent-btn" class="btn btn-warn">Wipe Last 5 Min</button>
+          <button id="wipe-all-btn" class="btn btn-danger">Wipe All History</button>
+        </div>
+      </aside>
+
+      <main class="content">
+        <div id="global-toast" class="toast hidden"></div>
+
+        <!-- History Tab -->
+        <section id="tab-history" class="tab active">
+          <header class="section-header">
+            <h1>Recovered History</h1>
+            <div class="toolbar">
+              <input id="hist-query" type="text" placeholder="Search text, app, or window title..." />
+              <input id="hist-app" type="text" placeholder="Filter app ID..." />
+              <label class="checkbox-inline">
+                <input id="hist-pinned" type="checkbox" /> Pinned only
+              </label>
+              <button id="hist-refresh" class="btn btn-secondary">Refresh</button>
+            </div>
+          </header>
+          <div class="history-split">
+            <ul id="hist-list" class="hist-list"></ul>
+            <div class="hist-detail">
+              <div id="hist-detail-meta" class="muted">Select an entry to inspect or copy.</div>
+              <pre id="hist-detail-text"></pre>
+              <div id="hist-detail-actions" class="detail-actions hidden">
+                <button id="detail-copy" class="btn btn-primary">Copy to Clipboard</button>
+                <button id="detail-pin" class="btn btn-secondary">Pin</button>
+                <button id="detail-delete" class="btn btn-danger">Delete</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Privacy Tab -->
+        <section id="tab-privacy" class="tab">
+          <header class="section-header">
+            <h1>Privacy Gate</h1>
+            <p class="muted">
+              OS-reported password fields and macOS Secure Input are always dropped. All other rules take effect immediately without restarting.
+            </p>
+          </header>
+          <div class="form-grid">
+            <label>
+              <span>Policy mode</span>
+              <select id="cfg-policy-mode">
+                <option value="tiered">Tiered default (blocklist verified, allowlist unverified)</option>
+                <option value="blocklist_only">Blocklist only</option>
+                <option value="allowlist_only">Allowlist only</option>
+              </select>
+            </label>
+
+            <label class="checkbox-row">
+              <input id="cfg-excl-pw" type="checkbox" />
+              <span>Exclude default password managers (Bitwarden, 1Password, KeePass, etc.)</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="cfg-excl-term" type="checkbox" />
+              <span>Exclude default terminal emulators (guards sudo/SSH prompts)</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="cfg-excl-incog" type="checkbox" />
+              <span>Exclude incognito / private browser windows (title patterns)</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="cfg-allow-unverified" type="checkbox" />
+              <span>Allow unverified hook-fallback capture globally (not recommended)</span>
+            </label>
+
+            <label>
+              <span>Explicit blocklist (one pattern per line; format: <code>field:pattern</code> where field is <code>any</code>, <code>app_id</code>, <code>process_name</code>, or <code>window_title</code>)</span>
+              <textarea id="cfg-blocklist" rows="4" placeholder="window_title:*bank*"></textarea>
+            </label>
+            <label>
+              <span>Unverified fallback allowlist (used in Tiered mode)</span>
+              <textarea id="cfg-fallback-allow" rows="4" placeholder="process_name:figma.exe"></textarea>
+            </label>
+            <label>
+              <span>Global allowlist (used in Allowlist Only mode)</span>
+              <textarea id="cfg-global-allow" rows="3" placeholder="process_name:slack.exe"></textarea>
+            </label>
+            <label>
+              <span>Password manager exclusion patterns</span>
+              <textarea id="cfg-pw-rules" rows="3"></textarea>
+            </label>
+            <label>
+              <span>Terminal exclusion patterns</span>
+              <textarea id="cfg-term-rules" rows="3"></textarea>
+            </label>
+            <label>
+              <span>Incognito / private title patterns</span>
+              <textarea id="cfg-incog-rules" rows="3"></textarea>
+            </label>
+          </div>
+          <div class="form-actions">
+            <button id="save-privacy-btn" class="btn btn-primary">Save Privacy Rules</button>
+            <span id="privacy-error" class="error-inline"></span>
+          </div>
+        </section>
+
+        <!-- Storage & Hotkeys Tab -->
+        <section id="tab-storage" class="tab">
+          <header class="section-header">
+            <h1>Storage, Retention &amp; Hotkeys</h1>
+          </header>
+          <div class="form-grid narrow">
+            <label>
+              <span>Idle snapshot timeout (seconds, 5–3600)</span>
+              <input id="cfg-idle" type="number" min="5" max="3600" />
+            </label>
+            <label>
+              <span>Sudden shrink minimum chars (3–5000)</span>
+              <input id="cfg-shrink-min" type="number" min="3" max="5000" />
+            </label>
+            <label>
+              <span>Sudden shrink ratio percent (10–100)</span>
+              <input id="cfg-shrink-ratio" type="number" min="10" max="100" />
+            </label>
+            <label>
+              <span>Retention window (days, 1–3650)</span>
+              <input id="cfg-retention" type="number" min="1" max="3650" />
+            </label>
+            <label>
+              <span>Max database size cap (MB, 10–50000)</span>
+              <input id="cfg-max-mb" type="number" min="10" max="50000" />
+            </label>
+            <label>
+              <span>Summon Quick Overlay hotkey</span>
+              <input id="cfg-summon-hotkey" type="text" placeholder="CmdOrCtrl+Shift+M" />
+            </label>
+            <label>
+              <span>Pause / Resume hotkey</span>
+              <input id="cfg-pause-hotkey" type="text" placeholder="CmdOrCtrl+Shift+P" />
+            </label>
+            <label class="checkbox-row">
+              <input id="cfg-autostart" type="checkbox" />
+              <span>Launch automatically on login</span>
+            </label>
+          </div>
+          <div class="form-actions">
+            <button id="save-storage-btn" class="btn btn-primary">Save Settings</button>
+            <span id="storage-error" class="error-inline"></span>
+          </div>
+        </section>
+
+        <!-- Diagnostics Tab -->
+        <section id="tab-diagnostics" class="tab">
+          <header class="section-header">
+            <h1>Diagnostics &amp; Permissions</h1>
+          </header>
+          <div id="diag-banners"></div>
+          <div id="diag-grid" class="diag-grid"></div>
+          <h2 class="subhead">Platform Permissions</h2>
+          <div id="diag-perms" class="perm-list"></div>
+          <h2 class="subhead">Notices</h2>
+          <ul id="diag-notices" class="notice-list"></ul>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="settings.js"></script>
+  </body>
+</html>

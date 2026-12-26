@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Typing Mirror</title>
+    <link rel="stylesheet" href="overlay.css" />
+  </head>
+  <body>
+    <div class="overlay-shell">
+      <div class="search-row">
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Search recovered drafts, apps, or window titles..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <span id="status-pill" class="pill pill-active">Active</span>
+      </div>
+
+      <div id="banner" class="banner hidden"></div>
+
+      <ul id="results" class="results" role="listbox" aria-label="Recovered entries"></ul>
+
+      <div id="preview" class="preview hidden">
+        <div class="preview-meta" id="preview-meta"></div>
+        <pre id="preview-text"></pre>
+      </div>
+
+      <footer class="hints">
+        <span><kbd>Up</kbd>/<kbd>Down</kbd> Select</span>
+        <span><kbd>Enter</kbd> Copy &amp; Hide</span>
+        <span><kbd>Ctrl+P</kbd> Pin</span>
+        <span><kbd>Del</kbd> Delete</span>
+        <span><kbd>Esc</kbd> Close</span>
+      </footer>
+    </div>
+    <script type="module" src="overlay.js"></script>
+  </body>
+</html>

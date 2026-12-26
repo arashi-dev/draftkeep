@@ -1,0 +1,11 @@
+{
+  "name": "typing-mirror",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-only, encrypted cross-platform typing backup mirror built with Tauri v2 and Rust.",
+  "scripts": {
+    "tauri": "cargo tauri",
+    "dev": "cargo tauri dev",
+    "build": "cargo tauri build"
+  }
+}

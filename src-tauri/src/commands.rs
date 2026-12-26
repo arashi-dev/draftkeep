@@ -1,0 +1,258 @@
+use crate::capture::PlatformStatus;
+use crate::config::AppConfig;
+use crate::pipeline::PipelineHandle;
+use crate::storage::{EntryDetail, EntrySummary, SearchFilters, StorageStats};
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use tauri::image::Image;
+use tauri::tray::TrayIcon;
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_autostart::ManagerExt as AutostartExt;
+use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
+pub const TRAY_ID: &str = "typing-mirror-tray";
+pub const OVERLAY_LABEL: &str = "overlay";
+pub const SETTINGS_LABEL: &str = "settings";
+
+pub struct AppState {
+    pub pipeline: PipelineHandle,
+    pub config: Mutex<Arc<AppConfig>>,
+    pub config_path: PathBuf,
+    pub hotkey_notice: Mutex<Option<String>>,
+    pub active_icon: Image<'static>,
+    pub paused_icon: Image<'static>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AppStatus {
+    pub paused: bool,
+    pub platform_status: PlatformStatus,
+    pub storage_error: Option<String>,
+    pub config_notice: Option<String>,
+    pub startup_recovered: usize,
+    pub stats: Option<StorageStats>,
+}
+
+pub fn build_app_status(state: &AppState) -> AppStatus {
+    let shared = state.pipeline.snapshot_state();
+    let stats = if shared.storage_error.is_none() {
+        state.pipeline.stats().ok()
+    } else {
+        None
+    };
+    let mut platform_status = shared.platform_status;
+    if let Some(hk_note) = state.hotkey_notice.lock().unwrap().clone() {
+        platform_status.notices.push(hk_note);
+    }
+    AppStatus {
+        paused: shared.paused,
+        platform_status,
+        storage_error: shared.storage_error,
+        config_notice: shared.config_notice,
+        startup_recovered: shared.startup_recovered,
+        stats,
+    }
+}
+
+pub fn update_tray_visuals(app: &AppHandle, state: &AppState, paused: bool) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let icon = if paused {
+            state.paused_icon.clone()
+        } else {
+            state.active_icon.clone()
+        };
+        let _ = tray.set_icon(Some(icon));
+        let tooltip = if paused {
+            "Typing Mirror (Paused)"
+        } else {
+            "Typing Mirror (Active)"
+        };
+        let _ = tray.set_tooltip(Some(tooltip));
+    }
+    let _ = app.emit("status-changed", build_app_status(state));
+}
+
+pub fn toggle_overlay(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
+        let visible = win.is_visible().unwrap_or(false);
+        if visible {
+            let _ = win.hide();
+        } else {
+            let _ = win.center();
+            let _ = win.show();
+            let _ = win.set_focus();
+            let _ = win.emit("overlay-opened", ());
+        }
+    }
+}
+
+pub fn open_settings_window(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window(SETTINGS_LABEL) {
+        let _ = win.show();
+        let _ = win.set_focus();
+        return;
+    }
+    let _ = WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App("settings.html".into()))
+        .title("Typing Mirror — History & Settings")
+        .inner_size(960.0, 660.0)
+        .min_inner_size(760.0, 520.0)
+        .center()
+        .build();
+}
+
+pub fn register_hotkeys(app: &AppHandle, config: &AppConfig) -> Result<(), String> {
+    let gs = app.global_shortcut();
+    let _ = gs.unregister_all();
+
+    let summon = config.summon_hotkey.clone();
+    let pause = config.pause_hotkey.clone();
+
+    gs.on_shortcut(summon.as_str(), move |app, _shortcut, event| {
+        if event.state == ShortcutState::Pressed {
+            toggle_overlay(app);
+        }
+    })
+    .map_err(|e| format!("Could not register summon hotkey '{}': {}", summon, e))?;
+
+    if let Err(e) = gs.on_shortcut(pause.as_str(), move |app, _shortcut, event| {
+        if event.state == ShortcutState::Pressed {
+            let state = app.state::<AppState>();
+            let currently_paused = state.pipeline.snapshot_state().paused;
+            if let Ok(next) = state.pipeline.set_paused(!currently_paused) {
+                update_tray_visuals(app, &state, next);
+            }
+        }
+    }) {
+        let _ = gs.unregister(summon.as_str());
+        return Err(format!("Could not register pause hotkey '{}': {}", pause, e));
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+pub fn search_entries(
+    state: State<'_, AppState>,
+    query: String,
+    filters: SearchFilters,
+    limit: usize,
+    offset: usize,
+) -> Result<Vec<EntrySummary>, String> {
+    state.pipeline.search(query, filters, limit, offset)
+}
+
+#[tauri::command]
+pub fn get_entry(state: State<'_, AppState>, id: i64) -> Result<Option<EntryDetail>, String> {
+    state.pipeline.get_entry(id)
+}
+
+#[tauri::command]
+pub fn copy_entry(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: i64,
+) -> Result<(), String> {
+    let entry = state
+        .pipeline
+        .get_entry(id)?
+        .ok_or_else(|| "Entry not found".to_string())?;
+    app.clipboard()
+        .write_text(entry.content)
+        .map_err(|e| format!("Failed to copy to clipboard: {}", e))
+}
+
+#[tauri::command]
+pub fn set_entry_pinned(
+    state: State<'_, AppState>,
+    id: i64,
+    pinned: bool,
+) -> Result<bool, String> {
+    state.pipeline.set_pinned(id, pinned)
+}
+
+#[tauri::command]
+pub fn delete_entry(state: State<'_, AppState>, id: i64) -> Result<bool, String> {
+    state.pipeline.delete_entry(id)
+}
+
+#[tauri::command]
+pub fn wipe_recent(state: State<'_, AppState>, minutes: u64) -> Result<u64, String> {
+    state.pipeline.wipe_recent(minutes.max(1))
+}
+
+#[tauri::command]
+pub fn wipe_all(state: State<'_, AppState>) -> Result<u64, String> {
+    state.pipeline.wipe_all()
+}
+
+#[tauri::command]
+pub fn get_status(state: State<'_, AppState>) -> AppStatus {
+    build_app_status(&state)
+}
+
+#[tauri::command]
+pub fn set_paused(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    paused: bool,
+) -> Result<AppStatus, String> {
+    let next = state.pipeline.set_paused(paused)?;
+    update_tray_visuals(&app, &state, next);
+    Ok(build_app_status(&state))
+}
+
+#[tauri::command]
+pub fn get_config(state: State<'_, AppState>) -> AppConfig {
+    state.config.lock().unwrap().as_ref().clone()
+}
+
+#[tauri::command]
+pub fn update_config(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    config: AppConfig,
+) -> Result<AppConfig, String> {
+    config.validate().map_err(|e| e.to_string())?;
+
+    let prev = state.config.lock().unwrap().clone();
+    let hotkeys_changed = prev.summon_hotkey != config.summon_hotkey
+        || prev.pause_hotkey != config.pause_hotkey;
+
+    if hotkeys_changed {
+        if let Err(err) = register_hotkeys(&app, &config) {
+            let _ = register_hotkeys(&app, &prev);
+            return Err(err);
+        }
+    }
+
+    if prev.autostart != config.autostart {
+        let mgr = app.autolaunch();
+        let res = if config.autostart {
+            mgr.enable()
+        } else {
+            mgr.disable()
+        };
+        if let Err(err) = res {
+            if hotkeys_changed {
+                let _ = register_hotkeys(&app, &prev);
+            }
+            return Err(format!("Failed to update autostart setting: {}", err));
+        }
+    }
+
+    config.save_atomic(&state.config_path)?;
+    let arc_cfg = Arc::new(config.clone());
+    state.pipeline.reload_config(Arc::clone(&arc_cfg))?;
+    *state.config.lock().unwrap() = arc_cfg;
+    if hotkeys_changed {
+        *state.hotkey_notice.lock().unwrap() = None;
+    }
+
+    Ok(config)
+}
+
+// Keep TrayIcon imported cleanly for consumers checking tray handle type.
+#[allow(dead_code)]
+fn _assert_tray_type(_: &TrayIcon) {}
