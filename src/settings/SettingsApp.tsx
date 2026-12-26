@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   Database,
+  Download,
   Flame,
   History,
   Monitor,
@@ -18,6 +19,7 @@ import {
   type AppStatus,
   type PrivacyConfig,
   type ThemeMode,
+  type UpdateState,
 } from "@/lib/tauri";
 import { useThemeSync } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -40,14 +42,16 @@ import { DiagnosticsTab } from "./DiagnosticsTab";
 import { HistoryTab } from "./HistoryTab";
 import { PrivacyTab } from "./PrivacyTab";
 import { StorageTab } from "./StorageTab";
+import { UpdatesTab } from "./UpdatesTab";
 
-type TabId = "history" | "privacy" | "storage" | "diagnostics";
+type TabId = "history" | "privacy" | "storage" | "diagnostics" | "updates";
 
 const NAV_ITEMS: { id: TabId; label: string; icon: typeof History }[] = [
   { id: "history", label: "History", icon: History },
   { id: "privacy", label: "Privacy Gate", icon: Shield },
   { id: "storage", label: "Storage & Hotkeys", icon: Database },
   { id: "diagnostics", label: "Diagnostics", icon: Activity },
+  { id: "updates", label: "Updates", icon: Download },
 ];
 
 const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
@@ -61,6 +65,7 @@ function SettingsShell() {
   const [activeTab, setActiveTab] = useState<TabId>("history");
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [config, setConfig] = useState<AppConfig | null>(null);
+  const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [refreshSignal, setRefreshSignal] = useState(0);
   const latestThemeRef = useRef<ThemeMode>("system");
 
@@ -90,11 +95,39 @@ function SettingsShell() {
     }
   }, [toast]);
 
+  const loadUpdateState = useCallback(async () => {
+    try {
+      const next = await api.getUpdateState();
+      setUpdateState(next);
+    } catch {
+      // Ignore transient load failures.
+    }
+  }, []);
+
   useEffect(() => {
     void loadStatus();
     void loadConfig();
+    void loadUpdateState();
+
+    api
+      .takePendingSettingsTab()
+      .then((tab) => {
+        if (
+          tab === "history" ||
+          tab === "privacy" ||
+          tab === "storage" ||
+          tab === "diagnostics" ||
+          tab === "updates"
+        ) {
+          setActiveTab(tab);
+        }
+      })
+      .catch(() => {});
 
     let unlistenStatus: (() => void) | undefined;
+    let unlistenUpdate: (() => void) | undefined;
+    let unlistenNav: (() => void) | undefined;
+
     api
       .onStatusChanged((next) => {
         setStatus(next);
@@ -104,10 +137,38 @@ function SettingsShell() {
       })
       .catch(() => {});
 
+    api
+      .onUpdateStateChanged((next) => {
+        setUpdateState(next);
+      })
+      .then((fn) => {
+        unlistenUpdate = fn;
+      })
+      .catch(() => {});
+
+    api
+      .onSettingsNavigate((tab) => {
+        if (
+          tab === "history" ||
+          tab === "privacy" ||
+          tab === "storage" ||
+          tab === "diagnostics" ||
+          tab === "updates"
+        ) {
+          setActiveTab(tab);
+        }
+      })
+      .then((fn) => {
+        unlistenNav = fn;
+      })
+      .catch(() => {});
+
     return () => {
       unlistenStatus?.();
+      unlistenUpdate?.();
+      unlistenNav?.();
     };
-  }, [loadConfig, loadStatus]);
+  }, [loadConfig, loadStatus, loadUpdateState]);
 
   const handleThemePick = async (mode: ThemeMode) => {
     try {
@@ -191,6 +252,62 @@ function SettingsShell() {
     toast.push("Settings saved and applied immediately.");
   };
 
+  const handleCheckForUpdates = async () => {
+    try {
+      const next = await api.checkForUpdate();
+      setUpdateState(next);
+      if (next.phase === "available" && next.available_version) {
+        toast.push(`Update v${next.available_version} is available.`, "info");
+      } else if (next.phase === "up_to_date") {
+        toast.push(`Draftkeep v${next.current_version} is up to date.`);
+      }
+    } catch (err) {
+      toast.push(String(err), "error");
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    try {
+      const next = await api.installUpdate();
+      setUpdateState(next);
+    } catch (err) {
+      toast.push(String(err), "error");
+    }
+  };
+
+  const handleOpenReleasePage = async (url?: string | null) => {
+    try {
+      await api.openReleasePage(url);
+    } catch (err) {
+      toast.push(String(err), "error");
+    }
+  };
+
+  const handleToggleAutoCheckUpdates = async (enabled: boolean) => {
+    if (!config) return;
+    try {
+      const payload: AppConfig = {
+        ...config,
+        theme: latestThemeRef.current,
+        auto_check_updates: enabled,
+      };
+      const saved = await api.updateConfig(payload);
+      setConfig(saved);
+      toast.push(
+        enabled
+          ? "Automatic update checks enabled."
+          : "Automatic update checks disabled."
+      );
+    } catch (err) {
+      toast.push(`Could not save update preference: ${String(err)}`, "error");
+    }
+  };
+
+  const hasUpdateNotice =
+    updateState?.phase === "available" ||
+    updateState?.phase === "downloading" ||
+    updateState?.phase === "installing";
+
   return (
     <div className="grid h-screen w-screen grid-cols-[228px_1fr] overflow-hidden bg-background text-foreground">
       <aside className="flex h-full flex-col border-r border-border bg-sidebar p-3">
@@ -199,6 +316,11 @@ function SettingsShell() {
             <span className="text-sm font-semibold tracking-tight">
               Draftkeep
             </span>
+            {updateState?.current_version && (
+              <span className="font-mono text-[10px] text-muted-foreground">
+                v{updateState.current_version}
+              </span>
+            )}
           </div>
           <Badge variant={status?.paused ? "warning" : "success"}>
             <span
@@ -233,7 +355,13 @@ function SettingsShell() {
                 )}
               >
                 <Icon className="size-3.5 shrink-0" />
-                {label}
+                <span className="flex-1 text-left">{label}</span>
+                {id === "updates" && hasUpdateNotice && (
+                  <span
+                    aria-label="Update available"
+                    className="size-2 shrink-0 rounded-full bg-success"
+                  />
+                )}
               </button>
             );
           })}
@@ -337,6 +465,16 @@ function SettingsShell() {
           <DiagnosticsTab
             status={status}
             onRefresh={() => void loadStatus()}
+          />
+        )}
+        {activeTab === "updates" && (
+          <UpdatesTab
+            state={updateState}
+            autoCheckEnabled={config?.auto_check_updates ?? updateState?.auto_check_updates ?? true}
+            onCheck={handleCheckForUpdates}
+            onInstall={handleInstallUpdate}
+            onOpenReleasePage={handleOpenReleasePage}
+            onToggleAutoCheck={handleToggleAutoCheckUpdates}
           />
         )}
       </main>

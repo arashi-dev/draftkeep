@@ -35,6 +35,7 @@ export interface AppConfig {
   retention_days: number;
   max_db_size_mb: number;
   autostart: boolean;
+  auto_check_updates: boolean;
   summon_hotkey: string;
   pause_hotkey: string;
 }
@@ -114,6 +115,30 @@ export interface AppStatus {
   stats: StorageStats | null;
 }
 
+export type UpdatePhase =
+  | "idle"
+  | "checking"
+  | "up_to_date"
+  | "available"
+  | "downloading"
+  | "installing"
+  | "error";
+
+export interface UpdateState {
+  current_version: string;
+  auto_check_updates: boolean;
+  self_update_supported: boolean;
+  phase: UpdatePhase;
+  available_version: string | null;
+  release_date: string | null;
+  release_notes: string | null;
+  release_url: string | null;
+  downloaded_bytes: number;
+  total_bytes: number | null;
+  last_checked_ms: number | null;
+  error: string | null;
+}
+
 export const api = {
   searchEntries(
     query: string,
@@ -156,6 +181,24 @@ export const api = {
   updateConfig(config: AppConfig): Promise<AppConfig> {
     return invoke("update_config", { config });
   },
+  getUpdateState(): Promise<UpdateState> {
+    return invoke("get_update_state");
+  },
+  checkForUpdate(): Promise<UpdateState> {
+    return invoke("check_for_update");
+  },
+  installUpdate(): Promise<UpdateState> {
+    return invoke("install_update");
+  },
+  openReleasePage(url?: string | null): Promise<void> {
+    return invoke("open_release_page", { url: url ?? null });
+  },
+  openSettingsUpdates(): Promise<void> {
+    return invoke("open_settings_updates");
+  },
+  takePendingSettingsTab(): Promise<string | null> {
+    return invoke("take_pending_settings_tab");
+  },
   hideCurrentWindow(): Promise<void> {
     return getCurrentWindow().hide();
   },
@@ -167,5 +210,15 @@ export const api = {
   },
   onThemeChanged(handler: (theme: ThemeMode) => void): Promise<UnlistenFn> {
     return listen<ThemeMode>("theme-changed", (ev) => handler(ev.payload));
+  },
+  onUpdateStateChanged(
+    handler: (state: UpdateState) => void
+  ): Promise<UnlistenFn> {
+    return listen<UpdateState>("update-state-changed", (ev) =>
+      handler(ev.payload)
+    );
+  },
+  onSettingsNavigate(handler: (tab: string) => void): Promise<UnlistenFn> {
+    return listen<string>("settings-navigate", (ev) => handler(ev.payload));
   },
 };

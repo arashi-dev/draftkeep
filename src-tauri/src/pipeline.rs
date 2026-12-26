@@ -49,7 +49,7 @@ pub enum PipelineCommand {
 pub struct PipelineHandle {
     cmd_tx: Sender<PipelineCommand>,
     state: Arc<Mutex<PipelineSharedState>>,
-    join: Option<JoinHandle<()>>,
+    join: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl PipelineHandle {
@@ -131,7 +131,7 @@ impl PipelineHandle {
         Self {
             cmd_tx,
             state,
-            join: Some(join),
+            join: Mutex::new(Some(join)),
         }
     }
 
@@ -233,9 +233,10 @@ impl PipelineHandle {
             .map_err(|_| "Pipeline worker dropped reply".to_string())?
     }
 
-    pub fn shutdown(&mut self) {
+    pub fn shutdown(&self) {
         let _ = self.cmd_tx.send(PipelineCommand::Shutdown);
-        if let Some(join) = self.join.take() {
+        let handle = self.join.lock().unwrap().take();
+        if let Some(join) = handle {
             let _ = join.join();
         }
     }

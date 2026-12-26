@@ -164,6 +164,8 @@ pub struct AppConfig {
     pub max_db_size_mb: u64,
     #[serde(default)]
     pub autostart: bool,
+    #[serde(default = "default_true")]
+    pub auto_check_updates: bool,
     #[serde(default = "default_summon_hotkey")]
     pub summon_hotkey: String,
     #[serde(default = "default_pause_hotkey")]
@@ -182,6 +184,7 @@ impl Default for AppConfig {
             retention_days: DEFAULT_RETENTION_DAYS,
             max_db_size_mb: DEFAULT_MAX_DB_SIZE_MB,
             autostart: false,
+            auto_check_updates: true,
             summon_hotkey: DEFAULT_SUMMON_HOTKEY.to_string(),
             pause_hotkey: DEFAULT_PAUSE_HOTKEY.to_string(),
         }
@@ -522,7 +525,29 @@ mod tests {
         assert!(cfg.privacy.exclude_incognito_windows);
         assert!(!cfg.privacy.allow_unverified_fallback);
         assert_eq!(cfg.theme, ThemeMode::System);
+        assert!(cfg.auto_check_updates);
         assert_eq!(cfg.retention_days, 14);
+    }
+
+    #[test]
+    fn auto_check_updates_defaults_true_for_legacy_json_and_round_trips() {
+        let path = temp_config_path("legacy-updates");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let legacy_json = r#"{"version":1,"retention_days":14}"#;
+        fs::write(&path, legacy_json).unwrap();
+
+        let loaded = AppConfig::load_or_default(&path);
+        assert!(loaded.notice.is_none());
+        assert!(loaded.config.auto_check_updates);
+
+        let mut cfg = AppConfig::default();
+        cfg.auto_check_updates = false;
+        cfg.save_atomic(&path).unwrap();
+        let reloaded = AppConfig::load_or_default(&path);
+        assert!(reloaded.notice.is_none());
+        assert!(!reloaded.config.auto_check_updates);
+
+        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 
     #[test]

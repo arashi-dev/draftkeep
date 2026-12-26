@@ -5,12 +5,14 @@
   "type": "module",
   "description": "Local-only, encrypted cross-platform safekeeping for everything you type, built with Tauri v2 and Rust.",
   "scripts": {
-    "tauri": "cargo tauri",
-    "dev": "cargo tauri dev",
-    "build": "cargo tauri build",
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
     "ui:dev": "vite",
     "ui:build": "vite build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "release:bump": "node scripts/bump-version.mjs",
+    "release:check": "node scripts/bump-version.mjs --check"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^6.0.0",
@@ -35,6 +37,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

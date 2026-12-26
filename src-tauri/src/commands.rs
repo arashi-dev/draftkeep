@@ -21,6 +21,7 @@ pub struct AppState {
     pub config: Mutex<Arc<AppConfig>>,
     pub config_path: PathBuf,
     pub hotkey_notice: Mutex<Option<String>>,
+    pub pending_settings_tab: Mutex<Option<String>>,
     pub active_icon: Image<'static>,
     pub paused_icon: Image<'static>,
 }
@@ -104,13 +105,20 @@ pub fn toggle_overlay(app: &AppHandle) {
     }
 }
 
-pub fn open_settings_window(app: &AppHandle) {
-    let theme = app.state::<AppState>().config.lock().unwrap().theme;
+pub fn open_settings_window(app: &AppHandle, initial_tab: Option<&str>) {
+    let state = app.state::<AppState>();
+    let theme = state.config.lock().unwrap().theme;
     let native = to_tauri_theme(theme);
+    if let Some(tab) = initial_tab {
+        *state.pending_settings_tab.lock().unwrap() = Some(tab.to_string());
+    }
     if let Some(win) = app.get_webview_window(SETTINGS_LABEL) {
         let _ = win.set_theme(native);
         let _ = win.show();
         let _ = win.set_focus();
+        if let Some(tab) = initial_tab {
+            let _ = win.emit("settings-navigate", tab.to_string());
+        }
         return;
     }
     if let Ok(win) =
@@ -282,6 +290,7 @@ pub fn update_config(
     }
 
     let theme_changed = prev.theme != config.theme;
+    let auto_check_changed = prev.auto_check_updates != config.auto_check_updates;
     config.save_atomic(&state.config_path)?;
     let arc_cfg = Arc::new(config.clone());
     state.pipeline.reload_config(Arc::clone(&arc_cfg))?;
@@ -290,11 +299,48 @@ pub fn update_config(
         apply_native_theme(&app, config.theme);
         let _ = app.emit("theme-changed", config.theme);
     }
+    if auto_check_changed {
+        app.state::<crate::updater::UpdateManager>()
+            .set_auto_check_flag(&app, config.auto_check_updates);
+    }
     if hotkeys_changed {
         *state.hotkey_notice.lock().unwrap() = None;
     }
 
     Ok(config)
+}
+
+#[tauri::command]
+pub fn get_update_state(state: State<'_, crate::updater::UpdateManager>) -> crate::updater::UpdateState {
+    state.snapshot()
+}
+
+#[tauri::command]
+pub async fn check_for_update(app: AppHandle) -> Result<crate::updater::UpdateState, String> {
+    crate::updater::check_for_update(app, true).await
+}
+
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> Result<crate::updater::UpdateState, String> {
+    crate::updater::install_update(app).await
+}
+
+#[tauri::command]
+pub fn open_release_page(app: AppHandle, url: Option<String>) -> Result<(), String> {
+    crate::updater::open_release_page(&app, url)
+}
+
+#[tauri::command]
+pub fn open_settings_updates(app: AppHandle) {
+    if let Some(overlay) = app.get_webview_window(OVERLAY_LABEL) {
+        let _ = overlay.hide();
+    }
+    crate::updater::open_updates_in_settings(&app);
+}
+
+#[tauri::command]
+pub fn take_pending_settings_tab(state: State<'_, AppState>) -> Option<String> {
+    state.pending_settings_tab.lock().unwrap().take()
 }
 
 // Keep TrayIcon imported cleanly for consumers checking tray handle type.

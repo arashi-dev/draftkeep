@@ -1,6 +1,6 @@
 # Draftkeep
 
-A local-only, encrypted cross-platform safekeeping tool for everything you type, built with **Tauri v2** and **Rust** (thin vanilla JS UI, zero outbound network permissions).
+A local-only, encrypted cross-platform safekeeping tool for everything you type, built with **Tauri v2**, **Rust**, and **React**.
 
 Draftkeep persists text as you type so drafts and sent messages survive app crashes, unexpected reloads, deletions right after sending, and accidental clears — without waiting for an explicit `Copy` command.
 
@@ -22,7 +22,10 @@ Draftkeep persists text as you type so drafts and sent messages survive app cras
 
 ## Local-Only Privacy Guarantees
 
-- Zero outbound network capability: `src-tauri/capabilities/default.json` grants no HTTP, fetch, shell, or arbitrary filesystem permissions, and the WebView CSP sets `connect-src 'none'`.
+- **Local-first privacy**:
+  - Typing data, drafts, and configuration never leave your device.
+  - `src-tauri/capabilities/default.json` grants no HTTP, fetch, shell, or arbitrary filesystem permissions to the WebView, and the WebView CSP keeps `connect-src 'none'`.
+  - The Rust backend optionally performs signed update checks against GitHub Releases (toggleable under **History & Settings -> Updates**).
 - Encrypted at rest via SQLite3 Multiple Ciphers (ChaCha20) with a 256-bit random key stored in the native OS credential store.
 - Self-excluded by process ID: Draftkeep never captures its own overlay or settings inputs.
 - Immediate panic wipes: **Wipe Last 5 Minutes** and **Wipe All History** purge entries, clear matching in-memory buffers, rebuild FTS5 (on Wipe All), and truncate the WAL.
@@ -48,9 +51,36 @@ cargo check --manifest-path src-tauri/Cargo.toml
 # Build desktop binary (debug)
 cargo build --manifest-path src-tauri/Cargo.toml
 
-# Launch via Tauri CLI (requires @tauri-apps/cli or cargo-tauri)
-cargo tauri dev
+# Launch via Tauri CLI (uses local @tauri-apps/cli)
+npm run dev
 ```
+
+## Releases, Versioning & Auto-Updates
+
+All desktop platforms are built via GitHub Actions:
+- `.github/workflows/ci.yml` — runs frontend typecheck/build plus Rust unit tests and `cargo check` across Windows, macOS, and Linux on pushes/PRs to `main`.
+- `.github/workflows/release.yml` — triggered on `v*` tags (or manual dispatch), verifies the tag matches all version manifests, builds signed installers for Windows x64 (NSIS + MSI), macOS ARM64 & x64, and Linux x64 (AppImage, `.deb`, `.rpm`), and publishes `latest.json` for `tauri-plugin-updater`.
+
+To cut a new release (requires `TAURI_SIGNING_PRIVATE_KEY` and optional `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` in GitHub repository secrets):
+
+```sh
+# Bump package.json, package-lock.json, src-tauri/tauri.conf.json, Cargo.toml, and Cargo.lock
+npm run release:bump -- 0.2.0
+
+# Commit, tag, and push to trigger the release workflow
+git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
+git commit -m "chore(release): bump version to 0.2.0"
+git tag v0.2.0
+git push origin main --tags
+```
+
+Verify manifest sync at any time with:
+
+```sh
+npm run release:check -- v0.1.0
+```
+
+> **Note:** On Linux, in-app self-update works for **AppImage** builds; `.deb` and `.rpm` installs direct users to the GitHub Release page. OS code signing (Windows Authenticode / macOS notarization) is not yet enabled for `v0.1.0`.
 
 ## Platform Setup Notes
 

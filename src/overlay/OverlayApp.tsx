@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowDownToLine,
   Copy,
   GripVertical,
   Pin,
@@ -14,6 +15,7 @@ import {
   type AppStatus,
   type EntryDetail,
   type EntrySummary,
+  type UpdateState,
 } from "@/lib/tauri";
 import { useThemeSync } from "@/lib/theme";
 import { boundaryLabel, cn, formatFullTime, formatRelativeTime } from "@/lib/utils";
@@ -39,6 +41,7 @@ export function OverlayApp() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [detail, setDetail] = useState<EntryDetail | null>(null);
   const [status, setStatus] = useState<AppStatus | null>(null);
+  const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const searchRef = useRef<HTMLInputElement>(null);
@@ -208,6 +211,12 @@ export function OverlayApp() {
 
     let unlistenOpen: (() => void) | undefined;
     let unlistenStatus: (() => void) | undefined;
+    let unlistenUpdate: (() => void) | undefined;
+
+    api
+      .getUpdateState()
+      .then((next) => setUpdateState(next))
+      .catch(() => {});
 
     api
       .onOverlayOpened(() => {
@@ -236,12 +245,22 @@ export function OverlayApp() {
       })
       .catch(() => {});
 
+    api
+      .onUpdateStateChanged((next) => {
+        setUpdateState(next);
+      })
+      .then((fn) => {
+        unlistenUpdate = fn;
+      })
+      .catch(() => {});
+
     return () => {
       cancelPendingBlur();
       window.removeEventListener("blur", handleBlur);
       window.removeEventListener("focus", cancelPendingBlur);
       unlistenOpen?.();
       unlistenStatus?.();
+      unlistenUpdate?.();
     };
   }, [hideOverlay, refreshStatus, runSearch]);
 
@@ -331,6 +350,26 @@ export function OverlayApp() {
             className="h-7 w-4 shrink-0 cursor-grab active:cursor-grabbing"
             aria-hidden="true"
           />
+
+          {(updateState?.phase === "available" ||
+            updateState?.phase === "downloading" ||
+            updateState?.phase === "installing") && (
+            <button
+              type="button"
+              onClick={() => void api.openSettingsUpdates()}
+              title="Open Updates in Settings"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-success/35 bg-success/10 px-2 py-0.5 text-[10px] font-medium text-success transition-colors hover:bg-success/20"
+            >
+              <ArrowDownToLine className="size-3" />
+              <span>
+                {updateState.phase === "available"
+                  ? `v${updateState.available_version ?? ""}`
+                  : updateState.phase === "downloading"
+                    ? "Updating..."
+                    : "Installing..."}
+              </span>
+            </button>
+          )}
 
           <Badge variant={status?.paused ? "warning" : "success"} className="shrink-0">
             <span

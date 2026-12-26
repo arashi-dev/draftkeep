@@ -7,12 +7,14 @@ pub mod privacy;
 pub mod retention;
 pub mod sessionizer;
 pub mod storage;
+pub mod updater;
 
 use commands::{
-    apply_native_theme, build_app_status, copy_entry, delete_entry, get_config, get_entry,
-    get_status, open_settings_window, register_hotkeys, search_entries, set_entry_pinned,
-    set_paused, set_theme, toggle_overlay, update_config, update_tray_visuals, wipe_all,
-    wipe_recent, AppState, TRAY_ID,
+    apply_native_theme, build_app_status, check_for_update, copy_entry, delete_entry, get_config,
+    get_entry, get_status, get_update_state, install_update, open_release_page,
+    open_settings_updates, open_settings_window, register_hotkeys, search_entries,
+    set_entry_pinned, set_paused, set_theme, take_pending_settings_tab, toggle_overlay,
+    update_config, update_tray_visuals, wipe_all, wipe_recent, AppState, TRAY_ID,
 };
 use config::AppConfig;
 use keychain::{get_or_create_db_key, OsKeyringStore};
@@ -28,6 +30,9 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
@@ -69,11 +74,19 @@ pub fn run() {
 
             let starts_paused = pipeline.snapshot_state().paused;
 
+            let current_version = app.package_info().version.to_string();
+            let update_mgr = updater::UpdateManager::new(
+                current_version,
+                initial_cfg.auto_check_updates,
+            );
+            app.manage(update_mgr);
+
             app.manage(AppState {
                 pipeline,
                 config: Mutex::new(Arc::clone(&initial_cfg)),
                 config_path,
                 hotkey_notice: Mutex::new(None),
+                pending_settings_tab: Mutex::new(None),
                 active_icon: active_icon.clone(),
                 paused_icon: paused_icon.clone(),
             });
@@ -99,11 +112,28 @@ pub fn run() {
                 true,
                 None::<&str>,
             )?;
+            let mi_updates = MenuItem::with_id(
+                app,
+                updater::UPDATE_MENU_ID,
+                "Check for Updates",
+                true,
+                None::<&str>,
+            )?;
+            app.state::<updater::UpdateManager>()
+                .set_menu_item(mi_updates.clone());
             let sep = PredefinedMenuItem::separator(app)?;
             let mi_quit = MenuItem::with_id(app, "quit", "Quit Draftkeep", true, None::<&str>)?;
             let menu = Menu::with_items(
                 app,
-                &[&mi_overlay, &mi_settings, &mi_pause, &mi_wipe, &sep, &mi_quit],
+                &[
+                    &mi_overlay,
+                    &mi_settings,
+                    &mi_pause,
+                    &mi_wipe,
+                    &mi_updates,
+                    &sep,
+                    &mi_quit,
+                ],
             )?;
 
             TrayIconBuilder::with_id(TRAY_ID)
@@ -131,7 +161,8 @@ pub fn run() {
                 })
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "open_overlay" => toggle_overlay(app),
-                    "open_settings" => open_settings_window(app),
+                    "open_settings" => open_settings_window(app, None),
+                    updater::UPDATE_MENU_ID => updater::open_updates_in_settings(app),
                     "toggle_pause" => {
                         let state = app.state::<AppState>();
                         let currently_paused = state.pipeline.snapshot_state().paused;
@@ -154,6 +185,8 @@ pub fn run() {
             if let Err(err) = register_hotkeys(app.handle(), &initial_cfg) {
                 *app.state::<AppState>().hotkey_notice.lock().unwrap() = Some(err);
             }
+
+            updater::spawn_background_checker(app.handle().clone());
 
             Ok(())
         })
@@ -179,6 +212,12 @@ pub fn run() {
             set_theme,
             get_config,
             update_config,
+            get_update_state,
+            check_for_update,
+            install_update,
+            open_release_page,
+            open_settings_updates,
+            take_pending_settings_tab,
         ])
         .run(tauri::generate_context!())
         .expect("error while running draftkeep application");
