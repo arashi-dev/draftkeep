@@ -10,7 +10,7 @@
   },
   "bundle": {
     "android": {
-      "versionCode": 1000
+      "versionCode": 2000
     }
   }
 }
