@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.gradle.api.GradleException
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -14,6 +15,19 @@ val tauriProperties = Properties().apply {
     }
 }
 
+val releaseSigningVars = mapOf(
+    "ANDROID_KEYSTORE_PATH" to System.getenv("ANDROID_KEYSTORE_PATH"),
+    "ANDROID_KEYSTORE_PASSWORD" to System.getenv("ANDROID_KEYSTORE_PASSWORD"),
+    "ANDROID_KEY_ALIAS" to System.getenv("ANDROID_KEY_ALIAS"),
+    "ANDROID_KEY_PASSWORD" to System.getenv("ANDROID_KEY_PASSWORD"),
+)
+val setReleaseSigningVars = releaseSigningVars.filterValues { !it.isNullOrBlank() }
+if (setReleaseSigningVars.isNotEmpty() && setReleaseSigningVars.size < releaseSigningVars.size) {
+    val missing = releaseSigningVars.filterValues { it.isNullOrBlank() }.keys.joinToString(", ")
+    throw GradleException("Incomplete Android release signing environment. Missing: $missing")
+}
+val hasReleaseSigning = setReleaseSigningVars.size == releaseSigningVars.size
+
 android {
     compileSdk = 37
     namespace = "com.draftkeep.app"
@@ -24,6 +38,22 @@ android {
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    if (hasReleaseSigning) {
+        val keystoreFile = file(releaseSigningVars.getValue("ANDROID_KEYSTORE_PATH")!!)
+        if (!keystoreFile.isFile) {
+            throw GradleException(
+                "ANDROID_KEYSTORE_PATH does not point to an existing file: ${keystoreFile.path}"
+            )
+        }
+        signingConfigs {
+            create("release") {
+                storeFile = keystoreFile
+                storePassword = releaseSigningVars.getValue("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = releaseSigningVars.getValue("ANDROID_KEY_ALIAS")
+                keyPassword = releaseSigningVars.getValue("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
     buildTypes {
         getByName("debug") {
@@ -39,6 +69,9 @@ android {
             }
         }
         getByName("release") {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                enable = true
             }

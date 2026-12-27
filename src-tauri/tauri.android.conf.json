@@ -7,5 +7,10 @@
         "url": "mobile.html"
       }
     ]
+  },
+  "bundle": {
+    "android": {
+      "versionCode": 1000
+    }
   }
 }

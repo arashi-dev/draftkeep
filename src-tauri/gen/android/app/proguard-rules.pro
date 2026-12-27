@@ -16,6 +16,14 @@
 # debugging stack traces.
 #-keepattributes SourceFile,LineNumberTable
 
+# Preserve DraftkeepNative JNI bridge called dynamically from Rust and Kotlin.
+-keep class com.draftkeep.app.DraftkeepNative {
+    *;
+}
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
+
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile

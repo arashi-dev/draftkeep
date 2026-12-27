@@ -14,9 +14,25 @@ const files = {
   packageJson: path.join(rootDir, "package.json"),
   packageLock: path.join(rootDir, "package-lock.json"),
   tauriConf: path.join(rootDir, "src-tauri", "tauri.conf.json"),
+  tauriAndroidConf: path.join(rootDir, "src-tauri", "tauri.android.conf.json"),
   cargoToml: path.join(rootDir, "src-tauri", "Cargo.toml"),
   cargoLock: path.join(rootDir, "src-tauri", "Cargo.lock"),
 };
+
+function computeAndroidVersionCode(version) {
+  const core = version.split(/[-+]/)[0];
+  const parts = core.split(".").map((part) => Number.parseInt(part, 10));
+  if (parts.length !== 3 || parts.some((n) => !Number.isInteger(n) || n < 0)) {
+    throw new Error(`Cannot derive Android versionCode from version "${version}".`);
+  }
+  const [major, minor, patch] = parts;
+  if (minor >= 1000 || patch >= 1000) {
+    throw new Error(
+      `Version "${version}" exceeds Android versionCode component bounds (minor and patch must be < 1000).`
+    );
+  }
+  return major * 1_000_000 + minor * 1_000 + patch;
+}
 
 function normalizeVersion(raw) {
   const trimmed = String(raw || "").trim();
@@ -99,6 +115,7 @@ function checkVersions(expectedArg) {
   const versions = readVersions();
   const entries = Object.entries(versions);
   const expected = expectedArg ? normalizeVersion(expectedArg) : entries[0][1];
+  const expectedVersionCode = computeAndroidVersionCode(expected);
 
   let ok = true;
   for (const [label, version] of entries) {
@@ -107,17 +124,26 @@ function checkVersions(expectedArg) {
     console.log(`${matches ? "OK" : "MISMATCH"}  ${label}: ${version} (expected ${expected})`);
   }
 
+  const tauriAndroid = readJson(files.tauriAndroidConf);
+  const actualVersionCode = tauriAndroid?.bundle?.android?.versionCode;
+  const versionCodeMatches = actualVersionCode === expectedVersionCode;
+  if (!versionCodeMatches) ok = false;
+  console.log(
+    `${versionCodeMatches ? "OK" : "MISMATCH"}  src-tauri/tauri.android.conf.json (bundle.android.versionCode): ${actualVersionCode} (expected ${expectedVersionCode})`
+  );
+
   if (!ok) {
     console.error(
       `\nVersion mismatch detected. Run "npm run release:bump -- ${expected}" to synchronize manifests.`
     );
     process.exit(1);
   }
-  console.log(`\nAll version manifests match ${expected}.`);
+  console.log(`\nAll version manifests match ${expected} (Android versionCode ${expectedVersionCode}).`);
 }
 
 function bumpVersions(nextArg) {
   const nextVersion = normalizeVersion(nextArg);
+  const nextVersionCode = computeAndroidVersionCode(nextVersion);
 
   const pkg = readJson(files.packageJson);
   pkg.version = nextVersion;
@@ -135,6 +161,12 @@ function bumpVersions(nextArg) {
   const tauri = readJson(files.tauriConf);
   tauri.version = nextVersion;
   writeJsonPreservingEol(files.tauriConf, tauri);
+
+  const tauriAndroid = readJson(files.tauriAndroidConf);
+  tauriAndroid.bundle = tauriAndroid.bundle || {};
+  tauriAndroid.bundle.android = tauriAndroid.bundle.android || {};
+  tauriAndroid.bundle.android.versionCode = nextVersionCode;
+  writeJsonPreservingEol(files.tauriAndroidConf, tauriAndroid);
 
   const cargoToml = fs.readFileSync(files.cargoToml, "utf8");
   fs.writeFileSync(
@@ -163,7 +195,7 @@ function bumpVersions(nextArg) {
   console.log(`\nBumped Draftkeep to ${nextVersion}:`);
   checkVersions(nextVersion);
   console.log(`\nNext steps:`);
-  console.log(`  git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock`);
+  console.log(`  git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/tauri.android.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock`);
   console.log(`  git commit -m "chore(release): bump version to ${nextVersion}"`);
   console.log(`  git tag v${nextVersion}`);
   console.log(`  git push origin main --tags`);
