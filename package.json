@@ -1,6 +1,7 @@
 {
   "name": "draftkeep",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Local-only, encrypted cross-platform safekeeping for everything you type, built with Tauri v2 and Rust.",
