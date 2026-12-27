@@ -109,11 +109,22 @@ jobs:
           npm run ui:build
 
       - name: Check Android Rust library
-        env:
-          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
-          BIN="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          export CC_aarch64_linux_android="$BIN/aarch64-linux-android24-clang"
-          export AR_aarch64_linux_android="$BIN/llvm-ar"
-          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$BIN/aarch64-linux-android24-clang"
+          NDK_DIR="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-${ANDROID_NDK_LATEST_HOME:-}}}"
+          if [ -z "$NDK_DIR" ] || [ ! -d "$NDK_DIR" ]; then
+            echo "::error::Android NDK not found (checked ANDROID_NDK_HOME, ANDROID_NDK_ROOT, ANDROID_NDK_LATEST_HOME)." >&2
+            exit 1
+          fi
+          BIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          CLANG="$BIN/aarch64-linux-android24-clang"
+          AR="$BIN/llvm-ar"
+          if [ ! -x "$CLANG" ] || [ ! -x "$AR" ]; then
+            echo "::error::Expected Android NDK tools not found or not executable in $BIN (NDK_DIR=$NDK_DIR)." >&2
+            exit 1
+          fi
+          echo "Using Android NDK: $NDK_DIR"
+          export NDK_HOME="$NDK_DIR"
+          export CC_aarch64_linux_android="$CLANG"
+          export AR_aarch64_linux_android="$AR"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CLANG"
           cargo check --target aarch64-linux-android --manifest-path src-tauri/Cargo.toml
