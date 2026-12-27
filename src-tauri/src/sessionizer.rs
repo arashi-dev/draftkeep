@@ -434,6 +434,26 @@ impl Sessionizer {
         }
     }
 
+    /// Drops any in-memory drafts belonging to `app_id` (used by `wipe_app`).
+    pub fn wipe_app(&mut self, app_id: &str) {
+        let keys_to_drop: Vec<String> = self
+            .live_drafts
+            .iter()
+            .filter(|(_, d)| d.context.app_id == app_id)
+            .map(|(k, _)| k.clone())
+            .collect();
+        for k in keys_to_drop {
+            self.live_drafts.remove(&k);
+            self.last_frozen.remove(&k);
+            if self.active_key.as_deref() == Some(k.as_str()) {
+                self.active_key = None;
+            }
+        }
+        let app_prefix = format!("{}|", app_id);
+        self.last_frozen
+            .retain(|k, _| !k.starts_with(&app_prefix));
+    }
+
     pub fn wipe_all(&mut self) {
         self.live_drafts.clear();
         self.last_frozen.clear();
@@ -683,6 +703,36 @@ mod tests {
                 30_000
             )
             .is_empty());
+    }
+
+    #[test]
+    fn wipe_app_clears_only_matching_in_memory_drafts() {
+        let mut s = Sessionizer::new(45, 10, 50);
+        let tg = ctx("org.telegram.messenger", "Telegram", 1);
+        let wa = ctx("com.whatsapp", "WhatsApp", 2);
+
+        s.on_text_state(
+            tg.clone(),
+            "Telegram secret".to_string(),
+            FieldVerification::VerifiedNonPassword,
+            5000,
+        );
+        s.on_text_state(
+            wa.clone(),
+            "WhatsApp keep".to_string(),
+            FieldVerification::VerifiedNonPassword,
+            5100,
+        );
+        s.wipe_app("org.telegram.messenger");
+
+        // Departing Telegram produces nothing because its draft was wiped.
+        assert!(s.on_focus_changed(Some(&tg), &ctx("other", "B", 3)).is_empty());
+        // Departing WhatsApp still freezes its live draft.
+        let wa_frozen = s.on_focus_changed(Some(&wa), &ctx("other", "B", 3));
+        assert!(matches!(
+            wa_frozen.first(),
+            Some(SessionAction::FreezeSnapshot { draft, .. }) if draft.content == "WhatsApp keep"
+        ));
     }
 
     #[test]

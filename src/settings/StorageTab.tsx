@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Save } from "lucide-react";
-import type { AppConfig } from "@/lib/tauri";
+import type { AppConfig, PlatformCapabilities } from "@/lib/tauri";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -12,8 +12,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { RuleListEditor } from "./RuleListEditor";
 
-type StorageFields = Pick<
+export type StorageFields = Pick<
   AppConfig,
   | "idle_timeout_secs"
   | "shrink_min_chars"
@@ -23,14 +24,23 @@ type StorageFields = Pick<
   | "summon_hotkey"
   | "pause_hotkey"
   | "autostart"
+  | "android_floating_pill_enabled"
+  | "android_pill_excluded_apps"
 >;
 
 interface StorageTabProps {
   config: AppConfig | null;
+  capabilities?: PlatformCapabilities | null;
   onSave: (fields: StorageFields) => Promise<void>;
+  onToggleFloatingPill?: (enabled: boolean) => Promise<void>;
 }
 
-export function StorageTab({ config, onSave }: StorageTabProps) {
+export function StorageTab({
+  config,
+  capabilities,
+  onSave,
+  onToggleFloatingPill,
+}: StorageTabProps) {
   const [fields, setFields] = useState<StorageFields | null>(() =>
     config
       ? {
@@ -42,6 +52,8 @@ export function StorageTab({ config, onSave }: StorageTabProps) {
           summon_hotkey: config.summon_hotkey,
           pause_hotkey: config.pause_hotkey,
           autostart: config.autostart,
+          android_floating_pill_enabled: config.android_floating_pill_enabled,
+          android_pill_excluded_apps: config.android_pill_excluded_apps,
         }
       : null
   );
@@ -59,9 +71,14 @@ export function StorageTab({ config, onSave }: StorageTabProps) {
         summon_hotkey: config.summon_hotkey,
         pause_hotkey: config.pause_hotkey,
         autostart: config.autostart,
+        android_floating_pill_enabled: config.android_floating_pill_enabled,
+        android_pill_excluded_apps: config.android_pill_excluded_apps,
       });
     }
   }, [config, fields]);
+
+  const isMobile = capabilities?.is_mobile ?? false;
+  const showFloatingPill = capabilities?.supports_floating_pill ?? false;
 
   if (!fields) {
     return (
@@ -95,10 +112,12 @@ export function StorageTab({ config, onSave }: StorageTabProps) {
     <div className="flex max-w-2xl flex-col gap-5 pb-6">
       <header className="space-y-1">
         <h1 className="text-lg font-semibold tracking-tight">
-          Storage, Retention &amp; Hotkeys
+          {isMobile ? "Storage & Floating Pill" : "Storage, Retention & Hotkeys"}
         </h1>
         <p className="text-xs text-muted-foreground">
-          Tune snapshot boundaries, encrypted database limits, autostart behavior, and global keyboard shortcuts.
+          {isMobile
+            ? "Tune snapshot boundaries, encrypted database limits, and the contextual floating quick-history pill."
+            : "Tune snapshot boundaries, encrypted database limits, autostart behavior, and global keyboard shortcuts."}
         </p>
       </header>
 
@@ -207,6 +226,7 @@ export function StorageTab({ config, onSave }: StorageTabProps) {
         </CardContent>
       </Card>
 
+      {!isMobile && (
       <Card className="shadow-none">
         <CardHeader>
           <CardTitle>Startup &amp; Global Hotkeys</CardTitle>
@@ -256,6 +276,51 @@ export function StorageTab({ config, onSave }: StorageTabProps) {
           </div>
         </CardContent>
       </Card>
+      )}
+
+      {showFloatingPill && (
+      <Card className="shadow-none">
+        <CardHeader>
+          <CardTitle>Floating Quick-History Pill</CardTitle>
+          <CardDescription>
+            Shows a draggable pill next to the edge when focusing an allowed non-password input. Uses Android Accessibility Overlay with no extra draw-over-apps permission.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-0.5">
+              <Label htmlFor="cfg-pill-enabled" className="cursor-pointer font-medium">
+                Show floating pill on input focus
+              </Label>
+              <p className="text-[11px] text-muted-foreground">
+                Tap to inspect drafts for the active app, insert empty fields, or copy safely.
+              </p>
+            </div>
+            <Switch
+              id="cfg-pill-enabled"
+              checked={fields.android_floating_pill_enabled}
+              onCheckedChange={(v) => {
+                update("android_floating_pill_enabled", v);
+                if (onToggleFloatingPill) {
+                  void onToggleFloatingPill(v);
+                }
+              }}
+            />
+          </div>
+
+          <div className="border-t border-border pt-4">
+            <RuleListEditor
+              id="android-pill-excluded-apps"
+              title="Hide pill in these apps"
+              description="Suppresses only the floating button for matching package names while background capture follows Privacy Gate rules."
+              placeholder="e.g. com.example.game"
+              rules={fields.android_pill_excluded_apps}
+              onChange={(next) => update("android_pill_excluded_apps", next)}
+            />
+          </div>
+        </CardContent>
+      </Card>
+      )}
 
       <div className="flex flex-wrap items-center gap-3 pt-1">
         <Button size="lg" disabled={saving} onClick={() => void handleSave()}>

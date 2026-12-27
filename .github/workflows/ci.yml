@@ -79,3 +79,41 @@ jobs:
 
       - name: Check full Tauri target
         run: cargo check --manifest-path src-tauri/Cargo.toml
+
+  android-check:
+    name: Android Rust check (aarch64-linux-android)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust stable (aarch64-linux-android)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          shared-key: android-aarch64
+
+      - name: Install frontend dependencies & build dist
+        run: |
+          npm ci
+          npm run ui:build
+
+      - name: Check Android Rust library
+        env:
+          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: |
+          BIN="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC_aarch64_linux_android="$BIN/aarch64-linux-android24-clang"
+          export AR_aarch64_linux_android="$BIN/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$BIN/aarch64-linux-android24-clang"
+          cargo check --target aarch64-linux-android --manifest-path src-tauri/Cargo.toml

@@ -34,11 +34,13 @@ pub trait SecretStore {
     fn set_secret(&self, secret: &str) -> Result<(), KeychainError>;
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub struct OsKeyringStore {
     service: String,
     account: String,
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 impl OsKeyringStore {
     pub fn new(service: impl Into<String>, account: impl Into<String>) -> Self {
         Self {
@@ -52,6 +54,7 @@ impl OsKeyringStore {
     }
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 impl SecretStore for OsKeyringStore {
     fn get_secret(&self) -> Result<Option<String>, KeychainError> {
         let entry = keyring::Entry::new(&self.service, &self.account)

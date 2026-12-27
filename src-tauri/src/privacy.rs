@@ -86,6 +86,7 @@ impl CompiledPrivacyRules {
 
 pub struct PrivacyGate {
     self_pid: u32,
+    self_app_id: Option<String>,
     paused: bool,
     rules: CompiledPrivacyRules,
 }
@@ -94,9 +95,15 @@ impl PrivacyGate {
     pub fn new(config: Arc<PrivacyConfig>, self_pid: u32) -> Result<Self, String> {
         Ok(Self {
             self_pid,
+            self_app_id: None,
             paused: false,
             rules: CompiledPrivacyRules::build(config)?,
         })
+    }
+
+    pub fn with_self_app_id(mut self, app_id: impl Into<String>) -> Self {
+        self.self_app_id = Some(app_id.into());
+        self
     }
 
     pub fn is_paused(&self) -> bool {
@@ -112,6 +119,14 @@ impl PrivacyGate {
         Ok(())
     }
 
+    /// Checks whether a context itself (ignoring field sensitivity) should be suppressed.
+    /// Used by the Android floating pill so overlay visibility mirrors capture privacy rules.
+    pub fn is_context_blocked(&self, ctx: &FocusContext) -> bool {
+        !self
+            .evaluate(ctx, FieldVerification::VerifiedNonPassword, false)
+            .is_allowed()
+    }
+
     /// Evaluates rules strictly in documented privacy order before any text enters sessionization.
     pub fn evaluate(
         &self,
@@ -119,8 +134,14 @@ impl PrivacyGate {
         verification: FieldVerification,
         is_sensitive: bool,
     ) -> GateDecision {
-        // 1. Self-process exclusion
-        if ctx.process_id == Some(self.self_pid) {
+        // 1. Self-process / self-package exclusion
+        if ctx.process_id == Some(self.self_pid)
+            || self
+                .self_app_id
+                .as_deref()
+                .map(|id| ctx.app_id.eq_ignore_ascii_case(id))
+                .unwrap_or(false)
+        {
             return GateDecision::Drop(DropReason::SelfProcess);
         }
 
@@ -356,6 +377,53 @@ mod tests {
                 false
             ),
             GateDecision::Drop(DropReason::NotInAllowlist)
+        );
+    }
+
+    #[test]
+    fn self_app_id_excludes_draftkeep_without_matching_pid() {
+        let gate = PrivacyGate::new(Arc::new(PrivacyConfig::default()), 999)
+            .unwrap()
+            .with_self_app_id("com.draftkeep.app");
+
+        let android_self = FocusContext {
+            app_id: "com.draftkeep.app".to_string(),
+            process_name: "com.draftkeep.app".to_string(),
+            window_title: "Draftkeep".to_string(),
+            window_handle_id: 1,
+            element_id: Some("search_input".to_string()),
+            process_id: None,
+        };
+        assert_eq!(
+            gate.evaluate(&android_self, FieldVerification::VerifiedNonPassword, false),
+            GateDecision::Drop(DropReason::SelfProcess)
+        );
+        assert!(gate.is_context_blocked(&android_self));
+
+        let termux = FocusContext {
+            app_id: "com.termux".to_string(),
+            process_name: "com.termux".to_string(),
+            window_title: "Termux".to_string(),
+            window_handle_id: 2,
+            element_id: None,
+            process_id: None,
+        };
+        assert_eq!(
+            gate.evaluate(&termux, FieldVerification::VerifiedNonPassword, false),
+            GateDecision::Drop(DropReason::Terminal)
+        );
+
+        let bitwarden = FocusContext {
+            app_id: "com.x8bit.bitwarden".to_string(),
+            process_name: "com.x8bit.bitwarden".to_string(),
+            window_title: "Bitwarden".to_string(),
+            window_handle_id: 3,
+            element_id: None,
+            process_id: None,
+        };
+        assert_eq!(
+            gate.evaluate(&bitwarden, FieldVerification::VerifiedNonPassword, false),
+            GateDecision::Drop(DropReason::PasswordManager)
         );
     }
 }

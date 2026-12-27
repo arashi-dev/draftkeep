@@ -38,6 +38,18 @@ export interface AppConfig {
   auto_check_updates: boolean;
   summon_hotkey: string;
   pause_hotkey: string;
+  android_floating_pill_enabled: boolean;
+  android_pill_excluded_apps: RulePattern[];
+}
+
+export interface PlatformCapabilities {
+  is_mobile: boolean;
+  platform: string;
+  supports_hotkeys: boolean;
+  supports_autostart: boolean;
+  supports_tray: boolean;
+  supports_floating_pill: boolean;
+  supports_self_update: boolean;
 }
 
 export interface SearchFilters {
@@ -140,6 +152,9 @@ export interface UpdateState {
 }
 
 export const api = {
+  getPlatformCapabilities(): Promise<PlatformCapabilities> {
+    return invoke("get_platform_capabilities");
+  },
   searchEntries(
     query: string,
     filters: SearchFilters,
@@ -199,6 +214,18 @@ export const api = {
   takePendingSettingsTab(): Promise<string | null> {
     return invoke("take_pending_settings_tab");
   },
+  takePendingSharedText(): Promise<string | null> {
+    return invoke("take_pending_shared_text");
+  },
+  openAccessibilitySettings(): Promise<void> {
+    return invoke("open_accessibility_settings");
+  },
+  openAppDetailsSettings(): Promise<void> {
+    return invoke("open_app_details_settings");
+  },
+  openBatterySettings(): Promise<void> {
+    return invoke("open_battery_settings");
+  },
   hideCurrentWindow(): Promise<void> {
     return getCurrentWindow().hide();
   },
@@ -220,5 +247,8 @@ export const api = {
   },
   onSettingsNavigate(handler: (tab: string) => void): Promise<UnlistenFn> {
     return listen<string>("settings-navigate", (ev) => handler(ev.payload));
+  },
+  onSharedTextReceived(handler: (text: string) => void): Promise<UnlistenFn> {
+    return listen<string>("shared-text-received", (ev) => handler(ev.payload));
   },
 };

@@ -15,6 +15,9 @@ import { Card } from "@/components/ui/card";
 interface DiagnosticsTabProps {
   status: AppStatus | null;
   onRefresh: () => void;
+  onOpenAccessibilitySettings?: () => void;
+  onOpenAppDetailsSettings?: () => void;
+  onOpenBatterySettings?: () => void;
 }
 
 function permBadgeVariant(state: PermissionState) {
@@ -29,7 +32,13 @@ function permBadgeVariant(state: PermissionState) {
   }
 }
 
-export function DiagnosticsTab({ status, onRefresh }: DiagnosticsTabProps) {
+export function DiagnosticsTab({
+  status,
+  onRefresh,
+  onOpenAccessibilitySettings,
+  onOpenAppDetailsSettings,
+  onOpenBatterySettings,
+}: DiagnosticsTabProps) {
   if (!status) {
     return (
       <div className="p-6 text-xs text-muted-foreground">
@@ -108,10 +117,32 @@ export function DiagnosticsTab({ status, onRefresh }: DiagnosticsTabProps) {
             <div>
               <AlertTitle>Accessibility-only capture mode</AlertTitle>
               <AlertDescription>
-                Running without global hook fallback. On Linux Wayland v1 this requires zero elevated permissions.
+                {status.platform_status.platform === "android"
+                  ? "Capturing editable non-password text via Draftkeep's Android Accessibility Service. Android 14+ views marked accessibilityDataSensitive are hidden by the OS, and some mobile browsers do not expose incognito state in window titles."
+                  : "Running without global hook fallback. On Linux Wayland v1 this requires zero elevated permissions."}
               </AlertDescription>
             </div>
           </Alert>
+        )}
+
+        {status.platform_status.platform === "android" && (
+          <div className="flex flex-wrap gap-2 pt-0.5">
+            {onOpenAccessibilitySettings && (
+              <Button size="sm" variant="outline" onClick={onOpenAccessibilitySettings}>
+                Accessibility Settings
+              </Button>
+            )}
+            {onOpenAppDetailsSettings && (
+              <Button size="sm" variant="outline" onClick={onOpenAppDetailsSettings}>
+                App Info / Restricted Settings
+              </Button>
+            )}
+            {onOpenBatterySettings && (
+              <Button size="sm" variant="outline" onClick={onOpenBatterySettings}>
+                Battery Optimization
+              </Button>
+            )}
+          </div>
         )}
 
         {status.config_notice && (
@@ -129,7 +160,7 @@ export function DiagnosticsTab({ status, onRefresh }: DiagnosticsTabProps) {
         {kpis.map((item) => (
           <Card key={item.label} className="p-3.5 shadow-none">
             <div className="text-[11px] text-muted-foreground">{item.label}</div>
-            <div className="mt-1 truncate font-mono text-sm font-semibold">
+            <div className="mt-1 break-words font-mono text-xs font-semibold leading-snug sm:text-sm">
               {item.value}
             </div>
           </Card>

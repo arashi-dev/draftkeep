@@ -24,6 +24,7 @@ import { Switch } from "@/components/ui/switch";
 
 interface UpdatesTabProps {
   state: UpdateState | null;
+  isMobile?: boolean;
   autoCheckEnabled: boolean;
   onCheck: () => Promise<void>;
   onInstall: () => Promise<void>;
@@ -33,6 +34,7 @@ interface UpdatesTabProps {
 
 export function UpdatesTab({
   state,
+  isMobile = false,
   autoCheckEnabled,
   onCheck,
   onInstall,
@@ -56,6 +58,45 @@ export function UpdatesTab({
     state.total_bytes && state.total_bytes > 0
       ? Math.min(100, Math.round((state.downloaded_bytes / state.total_bytes) * 100))
       : null;
+
+  if (isMobile) {
+    return (
+      <div className="flex max-w-2xl flex-col gap-5 pb-6">
+        <header className="space-y-1">
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg font-semibold tracking-tight">Updates</h1>
+            <Badge variant="outline" className="font-mono">
+              v{state.current_version}
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Android APKs are distributed through Draftkeep&apos;s official GitHub Releases page.
+          </p>
+        </header>
+
+        <Card className="shadow-none">
+          <CardHeader>
+            <CardTitle>Manual APK updates</CardTitle>
+            <CardDescription>
+              Automatic in-app replacement is not used on Android. Open GitHub Releases to download newer signed APKs manually.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Alert variant="neutral">
+              <Info />
+              <AlertDescription className="text-xs">
+                Draftkeep keeps your drafts and configuration strictly on-device with zero sync or background network requests on Android.
+              </AlertDescription>
+            </Alert>
+            <Button onClick={() => void onOpenReleasePage(state.release_url)}>
+              <ExternalLink />
+              Open GitHub Releases
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="flex max-w-2xl flex-col gap-5 pb-6">

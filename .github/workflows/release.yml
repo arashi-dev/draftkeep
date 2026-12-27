@@ -158,3 +158,9 @@ jobs:
           uploadUpdaterSignatures: true
           retryAttempts: 2
           args: ${{ matrix.args }}
+
+# Follow-up: Android signed APK release job (sideloaded via GitHub Releases, no Play Store):
+# - Requires ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD secrets.
+# - Add deterministic versionCode sync in scripts/bump-version.mjs (e.g. major*10000 + minor*100 + patch).
+# - Keep "mcp-bridge:default" scoped out of release capability ACLs before publishing signed APKs.
+# - Build command: npx tauri android build --apk --target aarch64 --ci

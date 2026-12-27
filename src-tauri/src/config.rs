@@ -170,6 +170,10 @@ pub struct AppConfig {
     pub summon_hotkey: String,
     #[serde(default = "default_pause_hotkey")]
     pub pause_hotkey: String,
+    #[serde(default = "default_true")]
+    pub android_floating_pill_enabled: bool,
+    #[serde(default)]
+    pub android_pill_excluded_apps: Vec<RulePattern>,
 }
 
 impl Default for AppConfig {
@@ -187,6 +191,8 @@ impl Default for AppConfig {
             auto_check_updates: true,
             summon_hotkey: DEFAULT_SUMMON_HOTKEY.to_string(),
             pause_hotkey: DEFAULT_PAUSE_HOTKEY.to_string(),
+            android_floating_pill_enabled: true,
+            android_pill_excluded_apps: Vec::new(),
         }
     }
 }
@@ -253,6 +259,10 @@ pub fn default_password_managers() -> Vec<RulePattern> {
         "*gnome-keyring*",
         "*kwallet*",
         "*seahorse*",
+        "com.agilebits.*",
+        "com.onepassword.*",
+        "com.keepersecurity.*",
+        "proton.android.pass*",
     ]
     .into_iter()
     .map(RulePattern::any)
@@ -285,6 +295,11 @@ pub fn default_terminals() -> Vec<RulePattern> {
         "terminator*",
         "rio*",
         "ghostty*",
+        "com.termux*",
+        "com.server.auditor.ssh.client*",
+        "org.connectbot*",
+        "com.sonelli.juicessh*",
+        "jackpal.androidterm*",
     ]
     .into_iter()
     .map(RulePattern::process)
@@ -370,6 +385,7 @@ impl AppConfig {
             ),
             ("privacy.terminal_rules", &self.privacy.terminal_rules),
             ("privacy.incognito_rules", &self.privacy.incognito_rules),
+            ("android_pill_excluded_apps", &self.android_pill_excluded_apps),
         ];
         for (field, rules) in rule_groups {
             for rule in rules {
@@ -626,6 +642,37 @@ mod tests {
         assert!(entries
             .iter()
             .any(|e| e.file_name().to_string_lossy().contains(".corrupt-")));
+
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn android_fields_default_cleanly_for_desktop_json_and_round_trip() {
+        let path = temp_config_path("legacy-android");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let desktop_json = r#"{"version":1,"retention_days":7,"autostart":true}"#;
+        fs::write(&path, desktop_json).unwrap();
+
+        let loaded = AppConfig::load_or_default(&path);
+        assert!(loaded.notice.is_none());
+        assert!(loaded.config.android_floating_pill_enabled);
+        assert!(loaded.config.android_pill_excluded_apps.is_empty());
+        assert!(loaded.config.autostart);
+        assert_eq!(loaded.config.retention_days, 7);
+
+        let mut cfg = AppConfig::default();
+        cfg.android_floating_pill_enabled = false;
+        cfg.android_pill_excluded_apps
+            .push(RulePattern::any("com.example.game"));
+        cfg.save_atomic(&path).unwrap();
+
+        let reloaded = AppConfig::load_or_default(&path);
+        assert!(reloaded.notice.is_none());
+        assert!(!reloaded.config.android_floating_pill_enabled);
+        assert_eq!(
+            reloaded.config.android_pill_excluded_apps,
+            vec![RulePattern::any("com.example.game")]
+        );
 
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }

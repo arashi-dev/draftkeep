@@ -1,12 +1,23 @@
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use crate::commands::{open_settings_window, AppState};
 use serde::{Deserialize, Serialize};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use std::sync::Arc;
+use std::sync::Mutex;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use std::time::{Duration, Instant};
+use std::time::{SystemTime, UNIX_EPOCH};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tauri::menu::MenuItem;
-use tauri::{AppHandle, Emitter, Manager, Wry};
+use tauri::{AppHandle, Emitter, Manager};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use tauri::Wry;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 pub const REPO_URL: &str = "https://github.com/arashi-dev/draftkeep";
@@ -14,8 +25,11 @@ pub const RELEASES_LATEST_URL: &str = "https://github.com/arashi-dev/draftkeep/r
 pub const UPDATE_MENU_ID: &str = "check_updates";
 pub const UPDATE_STATE_EVENT: &str = "update-state-changed";
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 const STARTUP_CHECK_DELAY: Duration = Duration::from_secs(10);
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 const BACKGROUND_CHECK_INTERVAL: Duration = Duration::from_secs(12 * 60 * 60);
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 const PROGRESS_EMIT_INTERVAL: Duration = Duration::from_millis(80);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,9 +81,13 @@ impl UpdateState {
 
 pub struct UpdateManager {
     state: Mutex<UpdateState>,
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     pending_update: Mutex<Option<Update>>,
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     last_notified_version: Mutex<Option<String>>,
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     update_menu_item: Mutex<Option<MenuItem<Wry>>>,
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     busy: AtomicBool,
 }
 
@@ -77,13 +95,18 @@ impl UpdateManager {
     pub fn new(current_version: String, auto_check_updates: bool) -> Self {
         Self {
             state: Mutex::new(UpdateState::initial(current_version, auto_check_updates)),
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             pending_update: Mutex::new(None),
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             last_notified_version: Mutex::new(None),
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             update_menu_item: Mutex::new(None),
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             busy: AtomicBool::new(false),
         }
     }
 
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     pub fn set_menu_item(&self, item: MenuItem<Wry>) {
         *self.update_menu_item.lock().unwrap() = Some(item);
     }
@@ -110,11 +133,13 @@ impl UpdateManager {
             mutate(&mut st);
             st.clone()
         };
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
         self.sync_tray_label(&snapshot);
         let _ = app.emit(UPDATE_STATE_EVENT, snapshot.clone());
         snapshot
     }
 
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     fn sync_tray_label(&self, st: &UpdateState) {
         if let Some(item) = self.update_menu_item.lock().unwrap().as_ref() {
             let label = match (st.phase, st.available_version.as_deref()) {
@@ -129,11 +154,18 @@ impl UpdateManager {
 }
 
 pub fn is_self_update_supported() -> bool {
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        false
+    }
     #[cfg(target_os = "linux")]
     {
         std::env::var_os("APPIMAGE").is_some()
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(all(
+        not(target_os = "linux"),
+        not(any(target_os = "android", target_os = "ios"))
+    ))]
     {
         true
     }
@@ -164,6 +196,7 @@ pub fn open_release_page(app: &AppHandle, url: Option<String>) -> Result<(), Str
         .map_err(|e| format!("Failed to open release page: {}", e))
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn spawn_background_checker(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         std::thread::sleep(STARTUP_CHECK_DELAY);
@@ -171,9 +204,8 @@ pub fn spawn_background_checker(app: AppHandle) {
         loop {
             let auto_enabled = app
                 .state::<AppState>()
-                .config
-                .lock()
-                .unwrap()
+                .core
+                .current_config()
                 .auto_check_updates;
             if auto_enabled {
                 let _ = check_for_update(app.clone(), false).await;
@@ -183,8 +215,12 @@ pub fn spawn_background_checker(app: AppHandle) {
     });
 }
 
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn spawn_background_checker(_app: AppHandle) {}
+
 /// Sleep on a lightweight background timer thread without requiring a direct `tokio` dependency
 /// on Windows/macOS.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 async fn sleep_async(duration: Duration) {
     let (tx, rx) = crossbeam_channel::bounded::<()>(1);
     let _ = std::thread::Builder::new()
@@ -199,6 +235,31 @@ async fn sleep_async(duration: Duration) {
     .await;
 }
 
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub async fn check_for_update(app: AppHandle, is_manual: bool) -> Result<UpdateState, String> {
+    let mgr = app.state::<UpdateManager>();
+    let snapshot = mgr.update_and_emit(&app, |st| {
+        st.self_update_supported = false;
+        st.phase = UpdatePhase::Idle;
+        st.release_url = Some(RELEASES_LATEST_URL.to_string());
+        st.last_checked_ms = Some(now_ms());
+        st.error = None;
+    });
+    if is_manual {
+        open_release_page(&app, Some(RELEASES_LATEST_URL.to_string()))?;
+    }
+    Ok(snapshot)
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub async fn install_update(app: AppHandle) -> Result<UpdateState, String> {
+    let mgr = app.state::<UpdateManager>();
+    let snapshot = mgr.snapshot();
+    open_release_page(&app, snapshot.release_url.clone())?;
+    Ok(snapshot)
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub async fn check_for_update(app: AppHandle, is_manual: bool) -> Result<UpdateState, String> {
     let mgr = app.state::<UpdateManager>();
     if mgr
@@ -229,7 +290,7 @@ pub async fn check_for_update(app: AppHandle, is_manual: bool) -> Result<UpdateS
         .updater_builder()
         .restart_after_install(true)
         .on_before_exit(move || {
-            app_for_exit.state::<AppState>().pipeline.shutdown();
+            app_for_exit.state::<AppState>().core.pipeline.shutdown();
         })
         .build()
     {
@@ -305,6 +366,7 @@ pub async fn check_for_update(app: AppHandle, is_manual: bool) -> Result<UpdateS
     }
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub async fn install_update(app: AppHandle) -> Result<UpdateState, String> {
     let mgr = app.state::<UpdateManager>();
     let snapshot = mgr.snapshot();
@@ -427,17 +489,26 @@ pub async fn install_update(app: AppHandle) -> Result<UpdateState, String> {
     }
 
     // Flush and stop the capture pipeline before restarting on Unix platforms.
-    app.state::<AppState>().pipeline.shutdown();
+    app.state::<AppState>().core.pipeline.shutdown();
     app.restart();
 
     #[allow(unreachable_code)]
     Ok(_installing_state)
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn open_updates_in_settings(app: &AppHandle) {
     open_settings_window(app, Some("updates"));
 }
 
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn open_updates_in_settings(app: &AppHandle) {
+    let state = app.state::<crate::commands::AppState>();
+    *state.pending_settings_tab.lock().unwrap() = Some("updates".to_string());
+    let _ = app.emit("settings-navigate", "updates".to_string());
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn notify_once_for_version(app: &AppHandle, mgr: &UpdateManager, version: &str) {
     let should_notify = {
         let mut last = mgr.last_notified_version.lock().unwrap();
@@ -460,6 +531,7 @@ fn notify_once_for_version(app: &AppHandle, mgr: &UpdateManager, version: &str) 
         .show();
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn format_update_error(raw: &str) -> String {
     let lower = raw.to_lowercase();
     if lower.contains("404") || lower.contains("not found") || lower.contains("could not fetch a valid release") {
@@ -500,6 +572,7 @@ mod tests {
         assert!(!is_allowed_release_url("file:///etc/passwd"));
     }
 
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     #[test]
     fn update_error_formatting_handles_common_cases() {
         assert!(format_update_error("HTTP 404 Not Found").contains("No published release"));

@@ -23,6 +23,7 @@ export default defineConfig({
       input: {
         overlay: path.resolve(import.meta.dirname, "overlay.html"),
         settings: path.resolve(import.meta.dirname, "settings.html"),
+        mobile: path.resolve(import.meta.dirname, "mobile.html"),
       },
     },
   },

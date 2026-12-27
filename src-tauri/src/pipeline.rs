@@ -26,6 +26,7 @@ pub enum PipelineCommand {
     SetPaused(bool, Sender<Result<bool, String>>),
     ReloadConfig(Arc<AppConfig>, Sender<Result<(), String>>),
     WipeSince(i64, Sender<Result<u64, String>>),
+    WipeApp(String, Sender<Result<u64, String>>),
     WipeAll(Sender<Result<u64, String>>),
     SetPinned(i64, bool, Sender<Result<bool, String>>),
     DeleteEntry(i64, Sender<Result<bool, String>>),
@@ -54,12 +55,35 @@ pub struct PipelineHandle {
 
 impl PipelineHandle {
     pub fn start(
+        backend: Box<dyn CaptureBackend>,
+        db_path: PathBuf,
+        hex_key_result: Result<String, String>,
+        initial_config: Arc<AppConfig>,
+        config_notice: Option<String>,
+        self_pid: u32,
+        sync_mode: SyncMode,
+    ) -> Self {
+        Self::start_with_self_app_id(
+            backend,
+            db_path,
+            hex_key_result,
+            initial_config,
+            config_notice,
+            self_pid,
+            None,
+            sync_mode,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn start_with_self_app_id(
         mut backend: Box<dyn CaptureBackend>,
         db_path: PathBuf,
         hex_key_result: Result<String, String>,
         initial_config: Arc<AppConfig>,
         config_notice: Option<String>,
         self_pid: u32,
+        self_app_id: Option<String>,
         sync_mode: SyncMode,
     ) -> Self {
         let (event_tx, event_rx) = bounded::<CaptureEvent>(EVENT_CHANNEL_CAPACITY);
@@ -105,6 +129,9 @@ impl PipelineHandle {
             .spawn(move || {
                 let mut gate = PrivacyGate::new(Arc::new(initial_config.privacy.clone()), self_pid)
                     .expect("validated initial privacy config must compile");
+                if let Some(app_id) = self_app_id {
+                    gate = gate.with_self_app_id(app_id);
+                }
                 gate.set_paused(initial_paused);
 
                 let sessionizer = Sessionizer::new(
@@ -139,6 +166,10 @@ impl PipelineHandle {
         self.state.lock().unwrap().clone()
     }
 
+    pub fn set_platform_status(&self, status: PlatformStatus) {
+        self.state.lock().unwrap().platform_status = status;
+    }
+
     pub fn set_paused(&self, paused: bool) -> Result<bool, String> {
         let (tx, rx) = bounded(1);
         self.cmd_tx
@@ -162,6 +193,15 @@ impl PipelineHandle {
         let (tx, rx) = bounded(1);
         self.cmd_tx
             .send(PipelineCommand::WipeSince(cutoff, tx))
+            .map_err(|_| "Pipeline worker is stopped".to_string())?;
+        rx.recv()
+            .map_err(|_| "Pipeline worker dropped reply".to_string())?
+    }
+
+    pub fn wipe_app(&self, app_id: String) -> Result<u64, String> {
+        let (tx, rx) = bounded(1);
+        self.cmd_tx
+            .send(PipelineCommand::WipeApp(app_id, tx))
             .map_err(|_| "Pipeline worker is stopped".to_string())?;
         rx.recv()
             .map_err(|_| "Pipeline worker dropped reply".to_string())?
@@ -352,6 +392,14 @@ impl PipelineWorker {
                 self.sessionizer.wipe_since(cutoff_ms);
                 let res = match self.store {
                     Some(ref store) => store.wipe_since(cutoff_ms),
+                    None => Err("Encrypted storage is unavailable".to_string()),
+                };
+                let _ = reply.send(res);
+            }
+            PipelineCommand::WipeApp(app_id, reply) => {
+                self.sessionizer.wipe_app(&app_id);
+                let res = match self.store {
+                    Some(ref store) => store.wipe_app(&app_id),
                     None => Err("Encrypted storage is unavailable".to_string()),
                 };
                 let _ = reply.send(res);

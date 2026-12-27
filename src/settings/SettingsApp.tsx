@@ -237,6 +237,8 @@ function SettingsShell() {
       | "summon_hotkey"
       | "pause_hotkey"
       | "autostart"
+      | "android_floating_pill_enabled"
+      | "android_pill_excluded_apps"
     >
   ) => {
     if (!config) return;

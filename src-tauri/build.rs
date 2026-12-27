@@ -1,4 +1,9 @@
 fn main() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        // Align ELF LOAD segments to 16 KB for Android 15/16/17+ page-size compatibility.
+        println!("cargo:rustc-link-arg=-Wl,-z,max-page-size=16384");
+        println!("cargo:rustc-link-arg=-Wl,-z,common-page-size=16384");
+    }
     compile_sqlite3mc();
     tauri_build::build();
 }
@@ -28,8 +33,14 @@ fn compile_sqlite3mc() {
         // Default cipher scheme: ChaCha20-Poly1305 (no OpenSSL dependency)
         .define("CODEC_TYPE", Some("CODEC_TYPE_CHACHA20"));
 
-    if cfg!(unix) {
+    if std::env::var("CARGO_CFG_TARGET_FAMILY").as_deref() == Ok("unix") {
         build.define("HAVE_USLEEP", Some("1"));
+    }
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        // Draftkeep uses ChaCha20-Poly1305; omit ARM AES/AEGIS hardware intrinsics so sqlite3mc
+        // compiles cleanly across Android NDK toolchains (including NDK 23 + API 24).
+        build.define("SQLITE3MC_OMIT_AES_HARDWARE_SUPPORT", Some("1"));
+        build.define("HAVE_CIPHER_AEGIS", Some("0"));
     }
 
     build.compile("sqlite3mc");

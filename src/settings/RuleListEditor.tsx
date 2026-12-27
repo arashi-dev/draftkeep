@@ -160,7 +160,7 @@ export function RuleListEditor({
                 }
               }}
               placeholder={placeholder}
-              className="flex-1 font-mono"
+              className="min-w-[180px] flex-1 font-mono"
             />
 
             <Button size="default" variant="secondary" onClick={addRule}>

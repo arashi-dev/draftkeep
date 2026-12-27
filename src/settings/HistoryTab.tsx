@@ -22,12 +22,23 @@ import { useToast } from "@/components/ui/toast";
 
 interface HistoryTabProps {
   refreshSignal: number;
+  initialQuery?: string;
   onDataChanged: () => void;
 }
 
-export function HistoryTab({ refreshSignal, onDataChanged }: HistoryTabProps) {
+export function HistoryTab({
+  refreshSignal,
+  initialQuery,
+  onDataChanged,
+}: HistoryTabProps) {
   const toast = useToast();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery ?? "");
+
+  useEffect(() => {
+    if (initialQuery !== undefined) {
+      setQuery(initialQuery);
+    }
+  }, [initialQuery]);
   const [appFilter, setAppFilter] = useState("");
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const [rows, setRows] = useState<EntrySummary[]>([]);
@@ -171,7 +182,7 @@ export function HistoryTab({ refreshSignal, onDataChanged }: HistoryTabProps) {
       </header>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 md:grid-cols-[310px_1fr]">
-        <Card className="flex min-h-[260px] flex-col overflow-hidden shadow-none">
+        <Card className="flex min-h-[120px] flex-col overflow-hidden shadow-none md:min-h-[260px]">
           <ScrollArea className="h-full">
             {rows.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-1.5 px-4 py-14 text-center text-xs text-muted-foreground">
@@ -261,12 +272,15 @@ export function HistoryTab({ refreshSignal, onDataChanged }: HistoryTabProps) {
               </div>
 
               <ScrollArea className="min-h-0 flex-1">
-                <pre className="whitespace-pre-wrap break-words p-4 font-sans text-xs leading-relaxed text-foreground select-text">
+                <pre
+                  dir="auto"
+                  className="whitespace-pre-wrap break-words p-4 font-sans text-xs leading-relaxed text-foreground select-text"
+                >
                   {detail.content}
                 </pre>
               </ScrollArea>
 
-              <div className="flex items-center gap-2 border-t border-border bg-sidebar/50 px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-2 border-t border-border bg-sidebar/50 px-4 py-2.5">
                 <Button onClick={() => void handleCopy()}>
                   {copiedId === detail.id ? <Check /> : <Copy />}
                   {copiedId === detail.id ? "Copied" : "Copy to Clipboard"}

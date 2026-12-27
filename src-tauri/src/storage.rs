@@ -459,6 +459,17 @@ impl EncryptedStore {
         Ok(deleted as u64)
     }
 
+    pub fn wipe_app(&self, app_id: &str) -> Result<u64, String> {
+        let deleted = self
+            .conn
+            .execute("DELETE FROM entries WHERE app_id = ?1", params![app_id])
+            .map_err(|e| format!("Failed to wipe entries for app '{}': {}", app_id, e))?;
+        if deleted > 0 {
+            self.checkpoint_truncate()?;
+        }
+        Ok(deleted as u64)
+    }
+
     pub fn wipe_all(&self) -> Result<u64, String> {
         let deleted = self
             .conn
@@ -759,6 +770,40 @@ mod tests {
 
         assert_eq!(store.wipe_all().unwrap(), 1);
         assert_eq!(store.stats().unwrap().total_entries, 0);
+
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn wipe_app_deletes_only_matching_app_and_updates_fts() {
+        let path = temp_db("wipe-app");
+        let store = EncryptedStore::open(&path, &test_hex_key(), SyncMode::Full).unwrap();
+
+        let tg_live = sample_draft("tg|1|box", "org.telegram.messenger", "Telegram", "tg live draft", 1000);
+        let tg_snap = sample_draft("tg|1|box", "org.telegram.messenger", "Telegram", "tg pinned note", 1100);
+        let wa_snap = sample_draft("wa|1|box", "com.whatsapp", "WhatsApp", "wa keep safe", 1200);
+
+        store.upsert_live(&tg_live).unwrap();
+        let tg_id = store.insert_snapshot(&tg_snap, BoundaryReason::Submit).unwrap();
+        store.set_pinned(tg_id, true).unwrap();
+        store.insert_snapshot(&wa_snap, BoundaryReason::Submit).unwrap();
+
+        let deleted = store.wipe_app("org.telegram.messenger").unwrap();
+        assert_eq!(deleted, 2);
+        assert_eq!(
+            store
+                .search("tg", &SearchFilters::default(), 10, 0)
+                .unwrap()
+                .len(),
+            0
+        );
+        let remaining = store
+            .search("wa", &SearchFilters::default(), 10, 0)
+            .unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].app_id, "com.whatsapp");
+        assert_eq!(store.stats().unwrap().total_entries, 1);
+        assert_eq!(store.wipe_app("org.telegram.messenger").unwrap(), 0);
 
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }

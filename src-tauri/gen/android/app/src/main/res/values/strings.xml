@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">"Draftkeep"</string>
+    <string name="main_activity_title">"Draftkeep"</string>
+    <string name="accessibility_service_description">"Saves editable non-password text drafts locally in encrypted storage as you type. Password fields and excluded apps are never recorded."</string>
+    <string name="tile_open_label">"Draftkeep"</string>
+    <string name="tile_pause_label">"Draftkeep Capture"</string>
+    <string name="process_text_label">"Draftkeep"</string>
+</resources>

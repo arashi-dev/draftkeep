@@ -1,62 +1,53 @@
-use crate::capture::PlatformStatus;
 use crate::config::{AppConfig, ThemeMode};
-use crate::pipeline::PipelineHandle;
-use crate::storage::{EntryDetail, EntrySummary, SearchFilters, StorageStats};
+pub use crate::runtime::{AppStatus, CoreRuntime};
+use crate::storage::{EntryDetail, EntrySummary, SearchFilters};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tauri::image::Image;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tauri::tray::TrayIcon;
-use tauri::{AppHandle, Emitter, Manager, State, Theme, WebviewUrl, WebviewWindowBuilder};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use tauri::{Theme, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, State};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
 use tauri_plugin_clipboard_manager::ClipboardExt;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 pub const TRAY_ID: &str = "draftkeep-tray";
 pub const OVERLAY_LABEL: &str = "overlay";
 pub const SETTINGS_LABEL: &str = "settings";
+pub const MAIN_LABEL: &str = "main";
 
 pub struct AppState {
-    pub pipeline: PipelineHandle,
-    pub config: Mutex<Arc<AppConfig>>,
-    pub config_path: PathBuf,
+    pub core: Arc<CoreRuntime>,
     pub hotkey_notice: Mutex<Option<String>>,
     pub pending_settings_tab: Mutex<Option<String>>,
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     pub active_icon: Image<'static>,
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     pub paused_icon: Image<'static>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AppStatus {
-    pub paused: bool,
-    pub platform_status: PlatformStatus,
-    pub storage_error: Option<String>,
-    pub config_notice: Option<String>,
-    pub startup_recovered: usize,
-    pub stats: Option<StorageStats>,
+pub struct PlatformCapabilities {
+    pub is_mobile: bool,
+    pub platform: String,
+    pub supports_hotkeys: bool,
+    pub supports_autostart: bool,
+    pub supports_tray: bool,
+    pub supports_floating_pill: bool,
+    pub supports_self_update: bool,
 }
 
 pub fn build_app_status(state: &AppState) -> AppStatus {
-    let shared = state.pipeline.snapshot_state();
-    let stats = if shared.storage_error.is_none() {
-        state.pipeline.stats().ok()
-    } else {
-        None
-    };
-    let mut platform_status = shared.platform_status;
-    if let Some(hk_note) = state.hotkey_notice.lock().unwrap().clone() {
-        platform_status.notices.push(hk_note);
-    }
-    AppStatus {
-        paused: shared.paused,
-        platform_status,
-        storage_error: shared.storage_error,
-        config_notice: shared.config_notice,
-        startup_recovered: shared.startup_recovered,
-        stats,
-    }
+    let hk_note = state.hotkey_notice.lock().unwrap().clone();
+    state.core.build_status(hk_note)
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn update_tray_visuals(app: &AppHandle, state: &AppState, paused: bool) {
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let icon = if paused {
@@ -75,6 +66,7 @@ pub fn update_tray_visuals(app: &AppHandle, state: &AppState, paused: bool) {
     let _ = app.emit("status-changed", build_app_status(state));
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn to_tauri_theme(mode: ThemeMode) -> Option<Theme> {
     match mode {
         ThemeMode::System => None,
@@ -83,6 +75,7 @@ pub fn to_tauri_theme(mode: ThemeMode) -> Option<Theme> {
     }
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn apply_native_theme(app: &AppHandle, mode: ThemeMode) {
     let native = to_tauri_theme(mode);
     for label in [OVERLAY_LABEL, SETTINGS_LABEL] {
@@ -92,6 +85,10 @@ pub fn apply_native_theme(app: &AppHandle, mode: ThemeMode) {
     }
 }
 
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn apply_native_theme(_app: &AppHandle, _mode: ThemeMode) {}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn toggle_overlay(app: &AppHandle) {
     if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
         let visible = win.is_visible().unwrap_or(false);
@@ -105,9 +102,10 @@ pub fn toggle_overlay(app: &AppHandle) {
     }
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn open_settings_window(app: &AppHandle, initial_tab: Option<&str>) {
     let state = app.state::<AppState>();
-    let theme = state.config.lock().unwrap().theme;
+    let theme = state.core.current_config().theme;
     let native = to_tauri_theme(theme);
     if let Some(tab) = initial_tab {
         *state.pending_settings_tab.lock().unwrap() = Some(tab.to_string());
@@ -134,6 +132,7 @@ pub fn open_settings_window(app: &AppHandle, initial_tab: Option<&str>) {
     }
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn register_hotkeys(app: &AppHandle, config: &AppConfig) -> Result<(), String> {
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
@@ -151,8 +150,8 @@ pub fn register_hotkeys(app: &AppHandle, config: &AppConfig) -> Result<(), Strin
     if let Err(e) = gs.on_shortcut(pause.as_str(), move |app, _shortcut, event| {
         if event.state == ShortcutState::Pressed {
             let state = app.state::<AppState>();
-            let currently_paused = state.pipeline.snapshot_state().paused;
-            if let Ok(next) = state.pipeline.set_paused(!currently_paused) {
+            let currently_paused = state.core.is_paused();
+            if let Ok(next) = state.core.set_paused(!currently_paused) {
                 update_tray_visuals(app, &state, next);
             }
         }
@@ -165,6 +164,21 @@ pub fn register_hotkeys(app: &AppHandle, config: &AppConfig) -> Result<(), Strin
 }
 
 #[tauri::command]
+pub fn get_platform_capabilities() -> PlatformCapabilities {
+    let is_mobile = cfg!(any(target_os = "android", target_os = "ios"));
+    let is_android = cfg!(target_os = "android");
+    PlatformCapabilities {
+        is_mobile,
+        platform: std::env::consts::OS.to_string(),
+        supports_hotkeys: !is_mobile,
+        supports_autostart: !is_mobile,
+        supports_tray: !is_mobile,
+        supports_floating_pill: is_android,
+        supports_self_update: crate::updater::is_self_update_supported(),
+    }
+}
+
+#[tauri::command]
 pub fn search_entries(
     state: State<'_, AppState>,
     query: String,
@@ -172,12 +186,12 @@ pub fn search_entries(
     limit: usize,
     offset: usize,
 ) -> Result<Vec<EntrySummary>, String> {
-    state.pipeline.search(query, filters, limit, offset)
+    state.core.search_entries(query, filters, limit, offset)
 }
 
 #[tauri::command]
 pub fn get_entry(state: State<'_, AppState>, id: i64) -> Result<Option<EntryDetail>, String> {
-    state.pipeline.get_entry(id)
+    state.core.get_entry(id)
 }
 
 #[tauri::command]
@@ -187,7 +201,7 @@ pub fn copy_entry(
     id: i64,
 ) -> Result<(), String> {
     let entry = state
-        .pipeline
+        .core
         .get_entry(id)?
         .ok_or_else(|| "Entry not found".to_string())?;
     app.clipboard()
@@ -201,22 +215,22 @@ pub fn set_entry_pinned(
     id: i64,
     pinned: bool,
 ) -> Result<bool, String> {
-    state.pipeline.set_pinned(id, pinned)
+    state.core.set_entry_pinned(id, pinned)
 }
 
 #[tauri::command]
 pub fn delete_entry(state: State<'_, AppState>, id: i64) -> Result<bool, String> {
-    state.pipeline.delete_entry(id)
+    state.core.delete_entry(id)
 }
 
 #[tauri::command]
 pub fn wipe_recent(state: State<'_, AppState>, minutes: u64) -> Result<u64, String> {
-    state.pipeline.wipe_recent(minutes.max(1))
+    state.core.wipe_recent(minutes.max(1))
 }
 
 #[tauri::command]
 pub fn wipe_all(state: State<'_, AppState>) -> Result<u64, String> {
-    state.pipeline.wipe_all()
+    state.core.wipe_all()
 }
 
 #[tauri::command]
@@ -230,8 +244,15 @@ pub fn set_paused(
     state: State<'_, AppState>,
     paused: bool,
 ) -> Result<AppStatus, String> {
-    let next = state.pipeline.set_paused(paused)?;
+    let next = state.core.set_paused(paused)?;
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     update_tray_visuals(&app, &state, next);
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        #[cfg(target_os = "android")]
+        crate::android_jni::notify_pause_state_changed(next);
+        let _ = app.emit("status-changed", build_app_status(&state));
+    }
     Ok(build_app_status(&state))
 }
 
@@ -241,10 +262,9 @@ pub fn set_theme(
     state: State<'_, AppState>,
     theme: ThemeMode,
 ) -> Result<ThemeMode, String> {
-    let mut updated = state.config.lock().unwrap().as_ref().clone();
+    let mut updated = state.core.current_config().as_ref().clone();
     updated.theme = theme;
-    updated.save_atomic(&state.config_path)?;
-    *state.config.lock().unwrap() = Arc::new(updated);
+    state.core.save_and_reload_config(updated)?;
     apply_native_theme(&app, theme);
     let _ = app.emit("theme-changed", theme);
     Ok(theme)
@@ -252,7 +272,7 @@ pub fn set_theme(
 
 #[tauri::command]
 pub fn get_config(state: State<'_, AppState>) -> AppConfig {
-    state.config.lock().unwrap().as_ref().clone()
+    state.core.current_config().as_ref().clone()
 }
 
 #[tauri::command]
@@ -263,10 +283,13 @@ pub fn update_config(
 ) -> Result<AppConfig, String> {
     config.validate().map_err(|e| e.to_string())?;
 
-    let prev = state.config.lock().unwrap().clone();
+    let prev = state.core.current_config();
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let hotkeys_changed = prev.summon_hotkey != config.summon_hotkey
         || prev.pause_hotkey != config.pause_hotkey;
 
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if hotkeys_changed {
         if let Err(err) = register_hotkeys(&app, &config) {
             let _ = register_hotkeys(&app, &prev);
@@ -274,6 +297,7 @@ pub fn update_config(
         }
     }
 
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if prev.autostart != config.autostart {
         let mgr = app.autolaunch();
         let res = if config.autostart {
@@ -291,27 +315,32 @@ pub fn update_config(
 
     let theme_changed = prev.theme != config.theme;
     let auto_check_changed = prev.auto_check_updates != config.auto_check_updates;
-    config.save_atomic(&state.config_path)?;
-    let arc_cfg = Arc::new(config.clone());
-    state.pipeline.reload_config(Arc::clone(&arc_cfg))?;
-    *state.config.lock().unwrap() = arc_cfg;
+    let saved = state.core.save_and_reload_config(config.clone())?;
+
     if theme_changed {
-        apply_native_theme(&app, config.theme);
-        let _ = app.emit("theme-changed", config.theme);
+        apply_native_theme(&app, saved.theme);
+        let _ = app.emit("theme-changed", saved.theme);
     }
     if auto_check_changed {
         app.state::<crate::updater::UpdateManager>()
-            .set_auto_check_flag(&app, config.auto_check_updates);
+            .set_auto_check_flag(&app, saved.auto_check_updates);
     }
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if hotkeys_changed {
         *state.hotkey_notice.lock().unwrap() = None;
     }
+
+    #[cfg(target_os = "android")]
+    crate::android_jni::notify_config_changed();
 
     Ok(config)
 }
 
 #[tauri::command]
-pub fn get_update_state(state: State<'_, crate::updater::UpdateManager>) -> crate::updater::UpdateState {
+pub fn get_update_state(
+    state: State<'_, crate::updater::UpdateManager>,
+) -> crate::updater::UpdateState {
     state.snapshot()
 }
 
@@ -332,6 +361,7 @@ pub fn open_release_page(app: AppHandle, url: Option<String>) -> Result<(), Stri
 
 #[tauri::command]
 pub fn open_settings_updates(app: AppHandle) {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if let Some(overlay) = app.get_webview_window(OVERLAY_LABEL) {
         let _ = overlay.hide();
     }
@@ -343,6 +373,47 @@ pub fn take_pending_settings_tab(state: State<'_, AppState>) -> Option<String> {
     state.pending_settings_tab.lock().unwrap().take()
 }
 
-// Keep TrayIcon imported cleanly for consumers checking tray handle type.
+#[tauri::command]
+pub fn take_pending_shared_text(state: State<'_, AppState>) -> Option<String> {
+    state.core.take_pending_shared_text()
+}
+
+#[tauri::command]
+pub fn open_accessibility_settings() -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        return crate::android_jni::open_system_settings("accessibility");
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        Err("Accessibility settings shortcut is only supported on Android.".to_string())
+    }
+}
+
+#[tauri::command]
+pub fn open_app_details_settings() -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        return crate::android_jni::open_system_settings("app_details");
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        Err("App info shortcut is only supported on Android.".to_string())
+    }
+}
+
+#[tauri::command]
+pub fn open_battery_settings() -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        return crate::android_jni::open_system_settings("battery");
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        Err("Battery settings shortcut is only supported on Android.".to_string())
+    }
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[allow(dead_code)]
 fn _assert_tray_type(_: &TrayIcon) {}

@@ -16,7 +16,13 @@ interface ToastContextValue {
 
 const ToastContext = React.createContext<ToastContextValue | null>(null);
 
-export function ToastProvider({ children }: { children: React.ReactNode }) {
+export function ToastProvider({
+  children,
+  mobileOffset = false,
+}: {
+  children: React.ReactNode;
+  mobileOffset?: boolean;
+}) {
   const [entries, setEntries] = React.useState<ToastEntry[]>([]);
   const nextId = React.useRef(1);
 
@@ -40,7 +46,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2"
+        className={cn(
+          "pointer-events-none fixed right-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2",
+          mobileOffset
+            ? "bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"
+            : "bottom-4"
+        )}
       >
         {entries.map((entry) => (
           <div
