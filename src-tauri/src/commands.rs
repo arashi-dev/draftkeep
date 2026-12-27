@@ -171,7 +171,7 @@ pub fn get_platform_capabilities() -> PlatformCapabilities {
         is_mobile,
         platform: std::env::consts::OS.to_string(),
         supports_hotkeys: !is_mobile,
-        supports_autostart: !is_mobile,
+        supports_autostart: !cfg!(target_os = "ios"),
         supports_tray: !is_mobile,
         supports_floating_pill: is_android,
         supports_self_update: crate::updater::is_self_update_supported(),
@@ -270,9 +270,25 @@ pub fn set_theme(
     Ok(theme)
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn effective_autostart(app: &AppHandle, stored: bool) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(stored)
+}
+
 #[tauri::command]
-pub fn get_config(state: State<'_, AppState>) -> AppConfig {
-    state.core.current_config().as_ref().clone()
+pub fn get_config(app: AppHandle, state: State<'_, AppState>) -> AppConfig {
+    let cfg = state.core.current_config().as_ref().clone();
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let mut cfg = cfg;
+        cfg.autostart = effective_autostart(&app, cfg.autostart);
+        cfg
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = &app;
+        cfg
+    }
 }
 
 #[tauri::command]
@@ -298,7 +314,9 @@ pub fn update_config(
     }
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    if prev.autostart != config.autostart {
+    let os_autostart_enabled = effective_autostart(&app, prev.autostart);
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    if os_autostart_enabled != config.autostart {
         let mgr = app.autolaunch();
         let res = if config.autostart {
             mgr.enable()

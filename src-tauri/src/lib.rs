@@ -47,13 +47,15 @@ pub fn run() {
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
+        let autostart_builder = tauri_plugin_autostart::Builder::new().app_name("Draftkeep");
+        #[cfg(target_os = "macos")]
+        let autostart_builder =
+            autostart_builder.macos_launcher(tauri_plugin_autostart::MacosLauncher::LaunchAgent);
+
         builder = builder
             .plugin(tauri_plugin_global_shortcut::Builder::new().build())
             .plugin(tauri_plugin_updater::Builder::new().build())
-            .plugin(tauri_plugin_autostart::init(
-                tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-                None,
-            ));
+            .plugin(autostart_builder.build());
     }
 
     #[cfg(debug_assertions)]
@@ -67,7 +69,31 @@ pub fn run() {
 
     builder
         .setup(|app| {
+            #[cfg(all(
+                not(any(target_os = "android", target_os = "ios")),
+                not(debug_assertions)
+            ))]
+            let config_existed = app
+                .path()
+                .app_config_dir()
+                .map(|d| d.join("config.json").exists())
+                .unwrap_or(true);
+
             let core = init_core_for_platform(app)?;
+
+            // Register OS autostart once on first release launch only so later
+            // Task Manager / Login Items disables are never overwritten.
+            #[cfg(all(
+                not(any(target_os = "android", target_os = "ios")),
+                not(debug_assertions)
+            ))]
+            if !config_existed {
+                use tauri_plugin_autostart::ManagerExt as AutostartExt;
+                let mut first_cfg = core.current_config().as_ref().clone();
+                first_cfg.autostart = app.autolaunch().enable().is_ok();
+                let _ = core.save_and_reload_config(first_cfg);
+            }
+
             let initial_cfg = core.current_config();
 
             let current_version = app.package_info().version.to_string();

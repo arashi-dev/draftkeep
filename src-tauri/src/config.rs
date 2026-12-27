@@ -162,7 +162,7 @@ pub struct AppConfig {
     pub retention_days: u32,
     #[serde(default = "default_max_db_size_mb")]
     pub max_db_size_mb: u64,
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub autostart: bool,
     #[serde(default = "default_true")]
     pub auto_check_updates: bool,
@@ -187,7 +187,7 @@ impl Default for AppConfig {
             shrink_ratio_percent: DEFAULT_SHRINK_RATIO_PERCENT,
             retention_days: DEFAULT_RETENTION_DAYS,
             max_db_size_mb: DEFAULT_MAX_DB_SIZE_MB,
-            autostart: false,
+            autostart: true,
             auto_check_updates: true,
             summon_hotkey: DEFAULT_SUMMON_HOTKEY.to_string(),
             pause_hotkey: DEFAULT_PAUSE_HOTKEY.to_string(),
@@ -541,8 +541,30 @@ mod tests {
         assert!(cfg.privacy.exclude_incognito_windows);
         assert!(!cfg.privacy.allow_unverified_fallback);
         assert_eq!(cfg.theme, ThemeMode::System);
+        assert!(cfg.autostart);
         assert!(cfg.auto_check_updates);
         assert_eq!(cfg.retention_days, 14);
+    }
+
+    #[test]
+    fn autostart_defaults_true_for_legacy_json_and_false_round_trips() {
+        let path = temp_config_path("legacy-autostart");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let legacy_json = r#"{"version":1,"retention_days":14}"#;
+        fs::write(&path, legacy_json).unwrap();
+
+        let loaded = AppConfig::load_or_default(&path);
+        assert!(loaded.notice.is_none());
+        assert!(loaded.config.autostart);
+
+        let mut cfg = AppConfig::default();
+        cfg.autostart = false;
+        cfg.save_atomic(&path).unwrap();
+        let reloaded = AppConfig::load_or_default(&path);
+        assert!(reloaded.notice.is_none());
+        assert!(!reloaded.config.autostart);
+
+        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 
     #[test]

@@ -13,6 +13,13 @@ class MainActivity : TauriActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Initialize the shared Rust CoreRuntime + Android Keystore bridge before Tauri boots.
         DraftkeepNative.ensureLibraryAndCore(this)
+        if (BootStartupPrefs.onMainActivityOpened(this)) {
+            try {
+                DraftkeepNative.setPaused(false)
+            } catch (_: Throwable) {
+                // Rust pipeline already fails closed if encrypted storage is unavailable.
+            }
+        }
         handleIncomingText(intent)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)

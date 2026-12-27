@@ -17,6 +17,7 @@ import {
   api,
   type AppConfig,
   type AppStatus,
+  type PlatformCapabilities,
   type PrivacyConfig,
   type ThemeMode,
   type UpdateState,
@@ -65,6 +66,7 @@ function SettingsShell() {
   const [activeTab, setActiveTab] = useState<TabId>("history");
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [config, setConfig] = useState<AppConfig | null>(null);
+  const [capabilities, setCapabilities] = useState<PlatformCapabilities | null>(null);
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [refreshSignal, setRefreshSignal] = useState(0);
   const latestThemeRef = useRef<ThemeMode>("system");
@@ -108,6 +110,10 @@ function SettingsShell() {
     void loadStatus();
     void loadConfig();
     void loadUpdateState();
+    api
+      .getPlatformCapabilities()
+      .then(setCapabilities)
+      .catch(() => {});
 
     api
       .takePendingSettingsTab()
@@ -347,6 +353,7 @@ function SettingsShell() {
                 onClick={() => {
                   setActiveTab(id);
                   if (id === "history") setRefreshSignal((n) => n + 1);
+                  if (id === "storage") void loadConfig();
                   if (id === "diagnostics") void loadStatus();
                 }}
                 className={cn(
@@ -461,7 +468,11 @@ function SettingsShell() {
           <PrivacyTab config={config} onSave={savePrivacy} />
         )}
         {activeTab === "storage" && (
-          <StorageTab config={config} onSave={saveStorage} />
+          <StorageTab
+            config={config}
+            capabilities={capabilities}
+            onSave={saveStorage}
+          />
         )}
         {activeTab === "diagnostics" && (
           <DiagnosticsTab

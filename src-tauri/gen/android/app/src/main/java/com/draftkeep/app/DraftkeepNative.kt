@@ -122,6 +122,9 @@ object DraftkeepNative {
 
     @JvmStatic
     fun onPauseStateChangedFromRust(context: Context, paused: Boolean) {
+        if (!paused) {
+            BootStartupPrefs.clearBootGatePause(context)
+        }
         DraftkeepAccessibilityService.activeInstance?.onPauseStateChanged(paused)
         try {
             TileService.requestListeningState(

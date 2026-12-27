@@ -9,6 +9,11 @@
   - `synchronous = NORMAL`: `0.24 ms/char`
   - `synchronous = FULL`: `0.61 ms/char` (chosen default for power-loss durability)
 - **Chromium / Electron lazy accessibility**: Reading `TextPattern` / `ValuePattern` on Chromium/Electron controls may incur initial lazy-tree activation latency on the first query. Verify Notepad, Chrome, Discord/Slack/VS Code, a password input, and Windows Terminal (default-excluded).
+- **Launch on startup**:
+  - Enabled by default (`AppConfig::autostart = true`). On first **release** launch (`!config.json` and `#[cfg(not(debug_assertions))]`), Draftkeep registers once via `tauri-plugin-autostart` under the display name `Draftkeep` and persists `config.json` (saving `autostart: false` if OS registration fails). Debug builds (`tauri dev`) never auto-register.
+  - Subsequent launches never call `enable()` automatically, so disabling `Draftkeep` in Windows Task Manager (`Explorer\StartupApproved\Run`) or macOS Login Items is preserved.
+  - `get_config()` reconciles `autostart` with live `app.autolaunch().is_enabled()`, `SettingsApp.tsx` refreshes config on entering the Storage tab, and `update_config()` diffs against the live OS state so saving unrelated settings never re-enables a Task Manager override (flipping the switch back ON in Settings does clear the override).
+  - *Elevated launch note*: `tauri-plugin-autostart` uses `WindowsEnableMode::Dynamic` (writes `HKCU\...\Run` normally, `HKLM\...\Run` only if first launch runs elevated).
 
 ## macOS (Requires macOS Host / CI Runner)
 - **Capture backend**: `src-tauri/src/capture/macos.rs` (permission checks for `AXIsProcessTrusted()` and `CGPreflightListenEventAccess()`, plus `IsSecureEventInputEnabled()` monitoring).
@@ -24,6 +29,7 @@
 - **Wayland (`src-tauri/src/capture/linux_wayland.rs`)**: AT-SPI2-only via pure-Rust `atspi` (`TextChangedEvent`, `TextProxy`, `Role::PasswordText`, `State::Protected`). Reports `CaptureMode::AccessibilityOnly`. Requires zero elevated permissions or udev rules.
 - **X11 (`src-tauri/src/capture/linux_x11.rs`)**: Reuses the AT-SPI2 stream and connects to X11 via `x11rb`. Full XInput2/XRecord fallback event loop remains to be completed and compile/runtime-verified on an X11 Linux host.
 - **Session selection**: Runtime switch via `WAYLAND_DISPLAY` / `XDG_SESSION_TYPE`.
+- **Launch on startup limitation**: `auto-launch 0.6.1`'s `is_enabled()` only checks whether `~/.config/autostart/Draftkeep.desktop` exists and does not inspect `Hidden=true` or `X-GNOME-Autostart-enabled=false` written by some desktop startup managers.
 - **Manual verification checklist (on Linux)**:
   1. On Wayland: confirm Settings Diagnostics shows `accessibility_only` mode with no elevation prompt.
   2. Test GTK/Qt/Firefox/Chromium editable fields and password inputs (`ROLE_PASSWORD_TEXT` dropped).
@@ -52,6 +58,12 @@
 - **Onboarding & OEM notes (sideloaded APKs)**:
   - **Android 13+ Restricted Settings**: After installing an APK from GitHub Releases, open **App Info -> menu (⋮) -> Allow restricted settings** before enabling Draftkeep under **Settings -> Accessibility**.
   - **Samsung One UI / OEM battery killers**: Set Draftkeep battery usage to **Unrestricted** so the OS does not stop `DraftkeepAccessibilityService` in the background.
+- **Launch on boot / package update**:
+  - Supersedes the earlier autostart-hiding note in `add-android-mobile-support`: `Storage` exposes **Start automatically after reboot** (`supports_autostart = true` on desktop and Android; `false` only on iOS).
+  - `BootReceiver` (`RECEIVE_BOOT_COMPLETED`, `android:directBootAware="false"`, `android:exported="true"`) handles post-unlock `ACTION_BOOT_COMPLETED` and `ACTION_MY_PACKAGE_REPLACED` using `goAsync()` on a daemon thread, never launching an Activity.
+  - Because `AndroidKeystoreHelper` stores the wrapped DB key in Credential-Encrypted `noBackupFilesDir`, Direct Boot (`LOCKED_BOOT_COMPLETED`) before first unlock is intentionally excluded.
+  - `BootStartupPrefs` reads `"autostart"` directly from `noBackupFilesDir/config/config.json` (defaulting to `true` when absent/unparseable) before loading `libdraftkeep_lib.so`. When `false`, `BootReceiver` exits without initializing Rust, and `DraftkeepAccessibilityService` enforces a once-per-boot paused capture gate (keyed on `Settings.Global.BOOT_COUNT` in `draftkeep_boot_prefs`) before reporting connected so capture and the floating pill stay paused until the user opens `MainActivity` or resumes via the Quick Settings tile or UI (without overriding later manual pauses, and without false boot-pauses during the current boot).
+  - Android never delivers `BOOT_COMPLETED` to force-stopped apps or apps never opened once.
 - **Physical-device debug workflow (`tauri` MCP bridge)**:
   - `tauri-plugin-mcp-bridge` is registered behind `#[cfg(debug_assertions)]` bound to `127.0.0.1:9223`. Forward USB traffic via `adb forward tcp:9223 tcp:9223` before starting `driver_session`.
   - Follow-up before public release signing: move `"mcp-bridge:default"` out of release capability ACLs in `src-tauri/capabilities/default.json` and finalize deterministic Android `versionCode` derivation in `scripts/bump-version.mjs`.

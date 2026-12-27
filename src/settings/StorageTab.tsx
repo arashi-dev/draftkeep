@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Save } from "lucide-react";
 import type { AppConfig, PlatformCapabilities } from "@/lib/tauri";
 import { Button } from "@/components/ui/button";
@@ -60,8 +60,11 @@ export function StorageTab({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const prevConfigAutostartRef = useRef<boolean | undefined>(config?.autostart);
+
   useEffect(() => {
     if (config && !fields) {
+      prevConfigAutostartRef.current = config.autostart;
       setFields({
         idle_timeout_secs: config.idle_timeout_secs,
         shrink_min_chars: config.shrink_min_chars,
@@ -77,7 +80,20 @@ export function StorageTab({
     }
   }, [config, fields]);
 
+  // Keep the autostart toggle synced when live OS state (e.g. Task Manager) refreshes.
+  useEffect(() => {
+    if (!config) return;
+    if (prevConfigAutostartRef.current !== config.autostart) {
+      prevConfigAutostartRef.current = config.autostart;
+      setFields((prev) =>
+        prev ? { ...prev, autostart: config.autostart } : prev
+      );
+    }
+  }, [config]);
+
   const isMobile = capabilities?.is_mobile ?? false;
+  const supportsHotkeys = capabilities?.supports_hotkeys ?? !isMobile;
+  const supportsAutostart = capabilities?.supports_autostart ?? true;
   const showFloatingPill = capabilities?.supports_floating_pill ?? false;
 
   if (!fields) {
@@ -112,11 +128,11 @@ export function StorageTab({
     <div className="flex max-w-2xl flex-col gap-5 pb-6">
       <header className="space-y-1">
         <h1 className="text-lg font-semibold tracking-tight">
-          {isMobile ? "Storage & Floating Pill" : "Storage, Retention & Hotkeys"}
+          {isMobile ? "Storage, Startup & Floating Pill" : "Storage, Retention & Hotkeys"}
         </h1>
         <p className="text-xs text-muted-foreground">
           {isMobile
-            ? "Tune snapshot boundaries, encrypted database limits, and the contextual floating quick-history pill."
+            ? "Tune snapshot boundaries, encrypted database limits, startup behavior, and the contextual floating quick-history pill."
             : "Tune snapshot boundaries, encrypted database limits, autostart behavior, and global keyboard shortcuts."}
         </p>
       </header>
@@ -226,54 +242,74 @@ export function StorageTab({
         </CardContent>
       </Card>
 
-      {!isMobile && (
+      {(supportsHotkeys || supportsAutostart) && (
       <Card className="shadow-none">
         <CardHeader>
-          <CardTitle>Startup &amp; Global Hotkeys</CardTitle>
+          <CardTitle>
+            {supportsHotkeys ? "Startup & Global Hotkeys" : "Startup"}
+          </CardTitle>
           <CardDescription>
-            Use Tauri accelerator syntax such as <code className="font-mono">CmdOrCtrl+Shift+M</code>.
+            {supportsHotkeys ? (
+              <>
+                Use Tauri accelerator syntax such as <code className="font-mono">CmdOrCtrl+Shift+M</code>.
+              </>
+            ) : (
+              "Control whether Draftkeep prepares capture automatically after your device unlocks."
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="cfg-summon-hotkey">Summon Quick Overlay</Label>
-              <Input
-                id="cfg-summon-hotkey"
-                value={fields.summon_hotkey}
-                onChange={(e) => update("summon_hotkey", e.target.value)}
-                placeholder="CmdOrCtrl+Shift+M"
-                className="font-mono"
+          {supportsHotkeys && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="cfg-summon-hotkey">Summon Quick Overlay</Label>
+                <Input
+                  id="cfg-summon-hotkey"
+                  value={fields.summon_hotkey}
+                  onChange={(e) => update("summon_hotkey", e.target.value)}
+                  placeholder="CmdOrCtrl+Shift+M"
+                  className="font-mono"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="cfg-pause-hotkey">Pause / Resume capture</Label>
+                <Input
+                  id="cfg-pause-hotkey"
+                  value={fields.pause_hotkey}
+                  onChange={(e) => update("pause_hotkey", e.target.value)}
+                  placeholder="CmdOrCtrl+Shift+P"
+                  className="font-mono"
+                />
+              </div>
+            </div>
+          )}
+
+          {supportsAutostart && (
+            <div
+              className={
+                supportsHotkeys
+                  ? "flex items-center justify-between gap-4 border-t border-border pt-4"
+                  : "flex items-center justify-between gap-4"
+              }
+            >
+              <div className="space-y-0.5">
+                <Label htmlFor="cfg-autostart" className="cursor-pointer font-medium">
+                  {isMobile ? "Start automatically after reboot" : "Launch automatically on login"}
+                </Label>
+                <p className="text-[11px] text-muted-foreground">
+                  {isMobile
+                    ? "Prepares Draftkeep in the background after device unlock. When off, capture stays paused after reboot until you open Draftkeep or resume from Quick Settings."
+                    : "Starts Draftkeep quietly in your system tray when you sign in. You can also disable it in Task Manager or Login Items."}
+                </p>
+              </div>
+              <Switch
+                id="cfg-autostart"
+                checked={fields.autostart}
+                onCheckedChange={(v) => update("autostart", v)}
               />
             </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="cfg-pause-hotkey">Pause / Resume capture</Label>
-              <Input
-                id="cfg-pause-hotkey"
-                value={fields.pause_hotkey}
-                onChange={(e) => update("pause_hotkey", e.target.value)}
-                placeholder="CmdOrCtrl+Shift+P"
-                className="font-mono"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-4 border-t border-border pt-4">
-            <div className="space-y-0.5">
-              <Label htmlFor="cfg-autostart" className="cursor-pointer font-medium">
-                Launch automatically on login
-              </Label>
-              <p className="text-[11px] text-muted-foreground">
-                Starts Draftkeep quietly in your system tray when you sign in.
-              </p>
-            </div>
-            <Switch
-              id="cfg-autostart"
-              checked={fields.autostart}
-              onCheckedChange={(v) => update("autostart", v)}
-            />
-          </div>
+          )}
         </CardContent>
       </Card>
       )}

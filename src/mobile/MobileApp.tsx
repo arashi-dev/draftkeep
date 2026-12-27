@@ -584,6 +584,7 @@ function MobileShell() {
               onClick={() => {
                 setActiveTab(id);
                 if (id === "history") setRefreshSignal((n) => n + 1);
+                if (id === "storage") void loadConfig();
                 if (id === "diagnostics") void loadStatus();
               }}
               className={cn(

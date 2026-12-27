@@ -66,8 +66,12 @@ class DraftkeepAccessibilityService : AccessibilityService() {
         super.onCreate()
         activeInstance = this
         refreshImePackages()
+        val shouldBootPause = BootStartupPrefs.markAndCheckBootPause(this)
         try {
             DraftkeepNative.ensureLibraryAndCore(this)
+            if (shouldBootPause) {
+                DraftkeepNative.setPaused(true)
+            }
         } catch (t: Throwable) {
             Log.e(TAG, "Failed to initialize Draftkeep native core", t)
         }
@@ -80,6 +84,9 @@ class DraftkeepAccessibilityService : AccessibilityService() {
         refreshImePackages()
         try {
             DraftkeepNative.ensureLibraryAndCore(this)
+            if (BootStartupPrefs.isPausedByBootGate(this)) {
+                DraftkeepNative.setPaused(true)
+            }
             DraftkeepNative.submitServiceStatus(true, null)
         } catch (t: Throwable) {
             Log.e(TAG, "Failed to report Accessibility Service connected", t)
