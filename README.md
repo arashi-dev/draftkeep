@@ -13,7 +13,7 @@ Draftkeep persists text as you type so drafts and sent messages survive app cras
   - `sessionizer.rs` — Live draft tracking with the non-empty-to-empty freeze invariant and immutable snapshots on `Enter`/`Ctrl+Enter`, clear/shrink, focus switch, and configurable idle timeout.
   - `keychain.rs` — OS credential store integration (`keyring` v3: Windows Credential Manager, macOS Keychain, Linux Secret Service). Refuses plaintext fallback if unavailable.
   - `storage.rs` — Statically linked SQLite3 Multiple Ciphers (`sqlite3mc-src`, ChaCha20-Poly1305) + WAL (`synchronous = FULL`) + `secure_delete = ON` + `temp_store = MEMORY` + FTS5 (`unicode61`).
-  - `retention.rs` — Automated 14-day default expiry sweep (sparing pinned entries and active live drafts) and max DB size cap pruning.
+  - `retention.rs` — Automated 7-day (1 week) default expiry sweep and 500-entries-per-app cap (`0` = unlimited for either, sparing pinned entries and active live drafts), plus max DB size cap pruning.
   - `pipeline.rs` — Bounded event channel and dedicated single-writer worker thread.
   - `commands.rs` — Tauri v2 IPC commands, tray management, global hotkeys, clipboard copy, and autostart.
 - **Thin JS UI (`ui/`)**:

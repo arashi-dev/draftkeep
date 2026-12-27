@@ -20,6 +20,8 @@ pub struct PipelineSharedState {
     pub storage_error: Option<String>,
     pub startup_recovered: usize,
     pub config_notice: Option<String>,
+    #[cfg(test)]
+    pub sweep_runs: u64,
 }
 
 pub enum PipelineCommand {
@@ -93,10 +95,7 @@ impl PipelineHandle {
             Ok(ref key) => match EncryptedStore::open(&db_path, key, sync_mode) {
                 Ok(store) => {
                     let recovered = store.recover_lingering_live_drafts().unwrap_or(0);
-                    let policy = RetentionPolicy {
-                        retention_days: initial_config.retention_days,
-                        max_db_size_mb: initial_config.max_db_size_mb,
-                    };
+                    let policy = RetentionPolicy::from_config(&initial_config);
                     let _ = run_sweep(&store, policy, now_ms());
                     (Some(store), None, recovered)
                 }
@@ -121,6 +120,8 @@ impl PipelineHandle {
             storage_error,
             startup_recovered,
             config_notice,
+            #[cfg(test)]
+            sweep_runs: 0,
         }));
 
         let worker_state = Arc::clone(&state);
@@ -335,10 +336,7 @@ impl PipelineWorker {
                 }
                 recv(sweep_tick) -> _ => {
                     if let Some(ref store) = self.store {
-                        let policy = RetentionPolicy {
-                            retention_days: self.config.retention_days,
-                            max_db_size_mb: self.config.max_db_size_mb,
-                        };
+                        let policy = RetentionPolicy::from_config(&self.config);
                         let _ = run_sweep(store, policy, now_ms());
                     }
                 }
@@ -374,6 +372,8 @@ impl PipelineWorker {
                 let _ = reply.send(Ok(paused));
             }
             PipelineCommand::ReloadConfig(cfg, reply) => {
+                let prev_policy = RetentionPolicy::from_config(&self.config);
+                let next_policy = RetentionPolicy::from_config(&cfg);
                 let res = self
                     .gate
                     .reload_config(Arc::new(cfg.privacy.clone()))
@@ -385,6 +385,15 @@ impl PipelineWorker {
                         );
                         self.config = cfg;
                         self.allowed_contexts.clear();
+                        if prev_policy != next_policy {
+                            if let Some(ref store) = self.store {
+                                let _ = run_sweep(store, next_policy, now_ms());
+                                #[cfg(test)]
+                                {
+                                    self.state.lock().unwrap().sweep_runs += 1;
+                                }
+                            }
+                        }
                     });
                 let _ = reply.send(res);
             }
@@ -772,5 +781,118 @@ mod tests {
         assert!(st.storage_error.is_some());
         assert!(handle.set_paused(false).is_err());
         drop(handle);
+    }
+
+    #[test]
+    fn reload_config_sweeps_only_when_retention_policy_changes() {
+        let db = temp_db("reload-retention");
+        let (tx_share, rx_share) = bounded(1);
+        struct SharedMock(Sender<Sender<CaptureEvent>>);
+        impl CaptureBackend for SharedMock {
+            fn start(&mut self, tx: Sender<CaptureEvent>) -> Result<PlatformStatus, String> {
+                let _ = self.0.send(tx);
+                Ok(PlatformStatus {
+                    platform: "mock".to_string(),
+                    session: "test".to_string(),
+                    mode: CaptureMode::HybridFull,
+                    permissions: Vec::new(),
+                    notices: Vec::new(),
+                })
+            }
+            fn stop(&mut self) {}
+            fn status(&self) -> PlatformStatus {
+                PlatformStatus::default()
+            }
+        }
+
+        let mut cfg = AppConfig::default();
+        cfg.retention_days = 0;
+        cfg.max_entries_per_app = 0;
+
+        let handle = PipelineHandle::start(
+            Box::new(SharedMock(tx_share)),
+            db.clone(),
+            Ok(test_hex_key()),
+            Arc::new(cfg.clone()),
+            None,
+            9999,
+            SyncMode::Normal,
+        );
+        let tx = rx_share.recv().unwrap();
+
+        let ms_per_day = 24 * 60 * 60 * 1000i64;
+        let now = now_ms();
+        let insert_snap = |pid: u32, text: &str, ts: i64| {
+            let c = ctx("notes", "Notes", pid);
+            tx.send(CaptureEvent::TextState {
+                context: c.clone(),
+                text: text.to_string(),
+                verification: FieldVerification::VerifiedNonPassword,
+                is_sensitive: false,
+                timestamp_ms: ts,
+            })
+            .unwrap();
+            tx.send(CaptureEvent::BoundarySignal {
+                context: c,
+                reason: BoundaryReason::Submit,
+                timestamp_ms: ts,
+            })
+            .unwrap();
+        };
+
+        insert_snap(1, "old_entry_one", now - 10 * ms_per_day);
+        for i in 1..=5u32 {
+            insert_snap(
+                10 + i,
+                &format!("fresh_entry_{}", i),
+                now - (6 - i as i64) * 60_000,
+            );
+        }
+        assert_eq!(handle.stats().unwrap().total_entries, 6);
+
+        // Unrelated config change (theme) must not trigger a retention sweep.
+        let sweeps_before = handle.snapshot_state().sweep_runs;
+        cfg.theme = crate::config::ThemeMode::Dark;
+        handle.reload_config(Arc::new(cfg.clone())).unwrap();
+        assert_eq!(handle.snapshot_state().sweep_runs, sweeps_before);
+        assert_eq!(handle.stats().unwrap().total_entries, 6);
+
+        // Lowering max_entries_per_app runs sweep immediately.
+        cfg.max_entries_per_app = 4;
+        handle.reload_config(Arc::new(cfg.clone())).unwrap();
+        assert_eq!(handle.snapshot_state().sweep_runs, sweeps_before + 1);
+        assert_eq!(handle.stats().unwrap().total_entries, 4);
+        assert_eq!(
+            handle
+                .search("old_entry_one".to_string(), SearchFilters::default(), 10, 0)
+                .unwrap()
+                .len(),
+            0
+        );
+        assert_eq!(
+            handle
+                .search("fresh_entry_1".to_string(), SearchFilters::default(), 10, 0)
+                .unwrap()
+                .len(),
+            0
+        );
+
+        // Switching retention_days from 0 to 7 immediately expires 10-day-old snapshots.
+        insert_snap(99, "old_entry_two", now - 10 * ms_per_day);
+        assert_eq!(handle.stats().unwrap().total_entries, 5);
+        cfg.retention_days = 7;
+        handle.reload_config(Arc::new(cfg)).unwrap();
+        assert_eq!(handle.snapshot_state().sweep_runs, sweeps_before + 2);
+        assert_eq!(handle.stats().unwrap().total_entries, 4);
+        assert_eq!(
+            handle
+                .search("old_entry_two".to_string(), SearchFilters::default(), 10, 0)
+                .unwrap()
+                .len(),
+            0
+        );
+
+        drop(handle);
+        let _ = std::fs::remove_dir_all(db.parent().unwrap());
     }
 }

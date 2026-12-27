@@ -239,6 +239,7 @@ function SettingsShell() {
       | "shrink_min_chars"
       | "shrink_ratio_percent"
       | "retention_days"
+      | "max_entries_per_app"
       | "max_db_size_mb"
       | "summon_hotkey"
       | "pause_hotkey"

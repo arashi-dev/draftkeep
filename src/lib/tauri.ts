@@ -33,6 +33,7 @@ export interface AppConfig {
   shrink_min_chars: number;
   shrink_ratio_percent: number;
   retention_days: number;
+  max_entries_per_app: number;
   max_db_size_mb: number;
   autostart: boolean;
   auto_check_updates: boolean;

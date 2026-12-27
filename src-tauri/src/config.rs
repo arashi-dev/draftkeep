@@ -7,7 +7,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const CONFIG_VERSION: u32 = 1;
 pub const DEFAULT_IDLE_TIMEOUT_SECS: u64 = 45;
-pub const DEFAULT_RETENTION_DAYS: u32 = 14;
+pub const DEFAULT_RETENTION_DAYS: u32 = 7;
+pub const DEFAULT_MAX_ENTRIES_PER_APP: u32 = 500;
 pub const DEFAULT_MAX_DB_SIZE_MB: u64 = 250;
 pub const DEFAULT_SHRINK_MIN_CHARS: usize = 10;
 pub const DEFAULT_SHRINK_RATIO_PERCENT: u8 = 50;
@@ -160,6 +161,8 @@ pub struct AppConfig {
     pub shrink_ratio_percent: u8,
     #[serde(default = "default_retention_days")]
     pub retention_days: u32,
+    #[serde(default = "default_max_entries_per_app")]
+    pub max_entries_per_app: u32,
     #[serde(default = "default_max_db_size_mb")]
     pub max_db_size_mb: u64,
     #[serde(default = "default_true")]
@@ -186,6 +189,7 @@ impl Default for AppConfig {
             shrink_min_chars: DEFAULT_SHRINK_MIN_CHARS,
             shrink_ratio_percent: DEFAULT_SHRINK_RATIO_PERCENT,
             retention_days: DEFAULT_RETENTION_DAYS,
+            max_entries_per_app: DEFAULT_MAX_ENTRIES_PER_APP,
             max_db_size_mb: DEFAULT_MAX_DB_SIZE_MB,
             autostart: true,
             auto_check_updates: true,
@@ -234,6 +238,9 @@ fn default_shrink_ratio_percent() -> u8 {
 }
 fn default_retention_days() -> u32 {
     DEFAULT_RETENTION_DAYS
+}
+fn default_max_entries_per_app() -> u32 {
+    DEFAULT_MAX_ENTRIES_PER_APP
 }
 fn default_max_db_size_mb() -> u64 {
     DEFAULT_MAX_DB_SIZE_MB
@@ -342,10 +349,17 @@ impl AppConfig {
                 message: "Shrink ratio percent must be between 10 and 100".to_string(),
             });
         }
-        if self.retention_days < 1 || self.retention_days > 3650 {
+        if self.retention_days > 3650 {
             return Err(ValidationError {
                 field: "retention_days".to_string(),
-                message: "Retention days must be between 1 and 3650".to_string(),
+                message: "Retention days must be between 0 (never expire) and 3650".to_string(),
+            });
+        }
+        if self.max_entries_per_app > 100_000 {
+            return Err(ValidationError {
+                field: "max_entries_per_app".to_string(),
+                message: "Max entries per app must be between 0 (unlimited) and 100,000"
+                    .to_string(),
             });
         }
         if self.max_db_size_mb < 10 || self.max_db_size_mb > 50_000 {
@@ -543,7 +557,49 @@ mod tests {
         assert_eq!(cfg.theme, ThemeMode::System);
         assert!(cfg.autostart);
         assert!(cfg.auto_check_updates);
-        assert_eq!(cfg.retention_days, 14);
+        assert_eq!(cfg.retention_days, 7);
+        assert_eq!(cfg.max_entries_per_app, 500);
+        assert_eq!(cfg.max_db_size_mb, 250);
+    }
+
+    #[test]
+    fn retention_defaults_preserve_legacy_days_and_allow_zero_bounds() {
+        let path = temp_config_path("legacy-retention");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let legacy_json = r#"{"version":1,"retention_days":14}"#;
+        fs::write(&path, legacy_json).unwrap();
+
+        let loaded = AppConfig::load_or_default(&path);
+        assert!(loaded.notice.is_none());
+        assert_eq!(loaded.config.retention_days, 14);
+        assert_eq!(loaded.config.max_entries_per_app, 500);
+
+        let mut cfg = AppConfig::default();
+        cfg.retention_days = 0;
+        cfg.max_entries_per_app = 0;
+        assert!(cfg.validate().is_ok());
+        cfg.save_atomic(&path).unwrap();
+
+        let reloaded = AppConfig::load_or_default(&path);
+        assert!(reloaded.notice.is_none());
+        assert_eq!(reloaded.config.retention_days, 0);
+        assert_eq!(reloaded.config.max_entries_per_app, 0);
+
+        let mut too_many_days = AppConfig::default();
+        too_many_days.retention_days = 3651;
+        assert_eq!(too_many_days.validate().unwrap_err().field, "retention_days");
+
+        let mut too_many_entries = AppConfig::default();
+        too_many_entries.max_entries_per_app = 100_001;
+        assert_eq!(
+            too_many_entries.validate().unwrap_err().field,
+            "max_entries_per_app"
+        );
+
+        assert!(serde_json::from_str::<AppConfig>(r#"{"retention_days":-1}"#).is_err());
+        assert!(serde_json::from_str::<AppConfig>(r#"{"max_entries_per_app":-1}"#).is_err());
+
+        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 
     #[test]

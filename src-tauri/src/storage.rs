@@ -184,6 +184,9 @@ impl EncryptedStore {
 
                 CREATE INDEX IF NOT EXISTS idx_entries_updated
                     ON entries(updated_at_ms DESC);
+                CREATE INDEX IF NOT EXISTS idx_entries_app_updated
+                    ON entries(app_id, updated_at_ms DESC, id DESC)
+                    WHERE is_pinned = 0 AND is_live = 0;
                 CREATE UNIQUE INDEX IF NOT EXISTS idx_entries_live_ctx
                     ON entries(context_key) WHERE is_live = 1;
 
@@ -500,6 +503,35 @@ impl EncryptedStore {
         Ok(deleted as u64)
     }
 
+    pub fn prune_per_app(&self, max_per_app: u32) -> Result<u64, String> {
+        if max_per_app == 0 {
+            return Ok(0);
+        }
+        let deleted = self
+            .conn
+            .execute(
+                "DELETE FROM entries
+                 WHERE id IN (
+                     SELECT id FROM (
+                         SELECT id,
+                                ROW_NUMBER() OVER (
+                                    PARTITION BY app_id
+                                    ORDER BY updated_at_ms DESC, id DESC
+                                ) AS rn
+                         FROM entries
+                         WHERE is_pinned = 0 AND is_live = 0
+                     )
+                     WHERE rn > ?1
+                 )",
+                params![i64::from(max_per_app)],
+            )
+            .map_err(|e| format!("Failed to prune entries per app: {}", e))?;
+        if deleted > 0 {
+            self.checkpoint_truncate()?;
+        }
+        Ok(deleted as u64)
+    }
+
     pub fn prune_to_size_cap(&self, max_bytes: u64) -> Result<u64, String> {
         let mut total_deleted = 0u64;
         loop {
@@ -804,6 +836,136 @@ mod tests {
         assert_eq!(remaining[0].app_id, "com.whatsapp");
         assert_eq!(store.stats().unwrap().total_entries, 1);
         assert_eq!(store.wipe_app("org.telegram.messenger").unwrap(), 0);
+
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn prune_per_app_enforces_limit_spares_pinned_live_and_updates_fts() {
+        let path = temp_db("prune-per-app");
+        let store = EncryptedStore::open(&path, &test_hex_key(), SyncMode::Normal).unwrap();
+
+        // App A: 1 live draft + 2 older pinned snapshots + 5 unpinned snapshots
+        store
+            .upsert_live(&sample_draft("a|live|1", "app_a", "A", "a_live_keep", 5))
+            .unwrap();
+        let pin1 = store
+            .insert_snapshot(
+                &sample_draft("a|p1|1", "app_a", "A", "a_pin_keep_1", 10),
+                BoundaryReason::Submit,
+            )
+            .unwrap();
+        let pin2 = store
+            .insert_snapshot(
+                &sample_draft("a|p2|1", "app_a", "A", "a_pin_keep_2", 20),
+                BoundaryReason::Submit,
+            )
+            .unwrap();
+        store.set_pinned(pin1, true).unwrap();
+        store.set_pinned(pin2, true).unwrap();
+        for i in 1..=5i64 {
+            store
+                .insert_snapshot(
+                    &sample_draft(
+                        &format!("a|s{}|1", i),
+                        "app_a",
+                        "A",
+                        &format!("alpha_entry_{}", i),
+                        i * 100,
+                    ),
+                    BoundaryReason::Submit,
+                )
+                .unwrap();
+        }
+
+        // App B: 2 unpinned snapshots (below limit)
+        for i in 1..=2i64 {
+            store
+                .insert_snapshot(
+                    &sample_draft(
+                        &format!("b|s{}|1", i),
+                        "app_b",
+                        "B",
+                        &format!("beta_entry_{}", i),
+                        i * 50,
+                    ),
+                    BoundaryReason::Submit,
+                )
+                .unwrap();
+        }
+
+        // Zero disables per-app pruning
+        assert_eq!(store.prune_per_app(0).unwrap(), 0);
+        assert_eq!(store.stats().unwrap().total_entries, 10);
+
+        // Keep newest 3 unpinned per app; pinned and live do not count toward or lose to cap
+        assert_eq!(store.prune_per_app(3).unwrap(), 2);
+        assert_eq!(store.stats().unwrap().total_entries, 8);
+        assert_eq!(store.stats().unwrap().pinned_entries, 2);
+        assert_eq!(store.stats().unwrap().live_entries, 1);
+
+        // Deleted entries are removed from FTS5; surviving entries stay searchable
+        assert_eq!(
+            store
+                .search("alpha_entry_1", &SearchFilters::default(), 10, 0)
+                .unwrap()
+                .len(),
+            0
+        );
+        assert_eq!(
+            store
+                .search("alpha_entry_2", &SearchFilters::default(), 10, 0)
+                .unwrap()
+                .len(),
+            0
+        );
+        assert_eq!(
+            store
+                .search("alpha_entry_3", &SearchFilters::default(), 10, 0)
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(
+            store
+                .search("beta_entry_1", &SearchFilters::default(), 10, 0)
+                .unwrap()
+                .len(),
+            1
+        );
+
+        // Timestamp ties break deterministically by higher entry ID
+        for i in 1..=4i64 {
+            store
+                .insert_snapshot(
+                    &sample_draft(
+                        &format!("c|t{}|1", i),
+                        "app_c",
+                        "C",
+                        &format!("tie_token_{}", i),
+                        900,
+                    ),
+                    BoundaryReason::Submit,
+                )
+                .unwrap();
+        }
+        assert_eq!(store.prune_per_app(3).unwrap(), 1);
+        assert_eq!(
+            store
+                .search("tie_token_1", &SearchFilters::default(), 10, 0)
+                .unwrap()
+                .len(),
+            0
+        );
+        for kept in ["tie_token_2", "tie_token_3", "tie_token_4"] {
+            assert_eq!(
+                store
+                    .search(kept, &SearchFilters::default(), 10, 0)
+                    .unwrap()
+                    .len(),
+                1
+            );
+        }
 
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }

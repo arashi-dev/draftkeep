@@ -20,6 +20,7 @@ export type StorageFields = Pick<
   | "shrink_min_chars"
   | "shrink_ratio_percent"
   | "retention_days"
+  | "max_entries_per_app"
   | "max_db_size_mb"
   | "summon_hotkey"
   | "pause_hotkey"
@@ -27,6 +28,33 @@ export type StorageFields = Pick<
   | "android_floating_pill_enabled"
   | "android_pill_excluded_apps"
 >;
+
+interface RetentionDraft {
+  retention_days: string;
+  max_entries_per_app: string;
+  max_db_size_mb: string;
+}
+
+function parseWholeInt(
+  raw: string,
+  label: string,
+  min: number,
+  max: number
+): { value: number } | { error: string } {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return {
+      error: `${label} must be a whole number between ${min.toLocaleString()} and ${max.toLocaleString()}.`,
+    };
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed < min || parsed > max) {
+    return {
+      error: `${label} must be between ${min.toLocaleString()} and ${max.toLocaleString()}.`,
+    };
+  }
+  return { value: parsed };
+}
 
 interface StorageTabProps {
   config: AppConfig | null;
@@ -48,6 +76,7 @@ export function StorageTab({
           shrink_min_chars: config.shrink_min_chars,
           shrink_ratio_percent: config.shrink_ratio_percent,
           retention_days: config.retention_days,
+          max_entries_per_app: config.max_entries_per_app,
           max_db_size_mb: config.max_db_size_mb,
           summon_hotkey: config.summon_hotkey,
           pause_hotkey: config.pause_hotkey,
@@ -56,6 +85,16 @@ export function StorageTab({
           android_pill_excluded_apps: config.android_pill_excluded_apps,
         }
       : null
+  );
+  const [retentionDraft, setRetentionDraft] = useState<RetentionDraft | null>(
+    () =>
+      config
+        ? {
+            retention_days: String(config.retention_days),
+            max_entries_per_app: String(config.max_entries_per_app),
+            max_db_size_mb: String(config.max_db_size_mb),
+          }
+        : null
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -70,12 +109,18 @@ export function StorageTab({
         shrink_min_chars: config.shrink_min_chars,
         shrink_ratio_percent: config.shrink_ratio_percent,
         retention_days: config.retention_days,
+        max_entries_per_app: config.max_entries_per_app,
         max_db_size_mb: config.max_db_size_mb,
         summon_hotkey: config.summon_hotkey,
         pause_hotkey: config.pause_hotkey,
         autostart: config.autostart,
         android_floating_pill_enabled: config.android_floating_pill_enabled,
         android_pill_excluded_apps: config.android_pill_excluded_apps,
+      });
+      setRetentionDraft({
+        retention_days: String(config.retention_days),
+        max_entries_per_app: String(config.max_entries_per_app),
+        max_db_size_mb: String(config.max_db_size_mb),
       });
     }
   }, [config, fields]);
@@ -96,7 +141,7 @@ export function StorageTab({
   const supportsAutostart = capabilities?.supports_autostart ?? true;
   const showFloatingPill = capabilities?.supports_floating_pill ?? false;
 
-  if (!fields) {
+  if (!fields || !retentionDraft) {
     return (
       <div className="p-6 text-xs text-muted-foreground">
         Loading settings...
@@ -108,12 +153,53 @@ export function StorageTab({
     setFields((prev) => (prev ? { ...prev, [key]: val } : prev));
   };
 
+  const updateRetention = (key: keyof RetentionDraft, val: string) => {
+    setRetentionDraft((prev) => (prev ? { ...prev, [key]: val } : prev));
+  };
+
   const handleSave = async () => {
     setError(null);
+
+    const daysParsed = parseWholeInt(
+      retentionDraft.retention_days,
+      "Retention window",
+      0,
+      3650
+    );
+    if ("error" in daysParsed) {
+      setError(daysParsed.error);
+      return;
+    }
+
+    const perAppParsed = parseWholeInt(
+      retentionDraft.max_entries_per_app,
+      "Max entries per app",
+      0,
+      100000
+    );
+    if ("error" in perAppParsed) {
+      setError(perAppParsed.error);
+      return;
+    }
+
+    const maxMbParsed = parseWholeInt(
+      retentionDraft.max_db_size_mb,
+      "Max database cap",
+      10,
+      50000
+    );
+    if ("error" in maxMbParsed) {
+      setError(maxMbParsed.error);
+      return;
+    }
+
     setSaving(true);
     try {
       await onSave({
         ...fields,
+        retention_days: daysParsed.value,
+        max_entries_per_app: perAppParsed.value,
+        max_db_size_mb: maxMbParsed.value,
         summon_hotkey: fields.summon_hotkey.trim(),
         pause_hotkey: fields.pause_hotkey.trim(),
       });
@@ -202,25 +288,50 @@ export function StorageTab({
         <CardHeader>
           <CardTitle>Encrypted Storage Limits</CardTitle>
           <CardDescription>
-            Pinned entries and active live drafts are spared during automatic expiry sweeps.
+            Pinned entries and active live drafts are excluded from both count and deletion. Set Retention window or Max entries per app to 0 to disable that limit.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
+        <CardContent className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">
             <Label htmlFor="cfg-retention">Retention window</Label>
             <div className="flex items-center gap-1.5">
               <Input
                 id="cfg-retention"
                 type="number"
-                min={1}
+                min={0}
                 max={3650}
-                value={fields.retention_days}
-                onChange={(e) => update("retention_days", Number(e.target.value))}
+                step={1}
+                value={retentionDraft.retention_days}
+                onChange={(e) => updateRetention("retention_days", e.target.value)}
                 className="font-mono"
               />
               <span className="shrink-0 text-[11px] text-muted-foreground">days</span>
             </div>
-            <p className="text-[10px] text-muted-foreground">Range: 1–3650</p>
+            <p className="text-[10px] text-muted-foreground">0 = never expire (max 3,650)</p>
+            {retentionDraft.retention_days.trim() === "0" && (
+              <p className="text-[10px] font-medium text-warning">Never expires by age</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cfg-max-per-app">Max entries per app</Label>
+            <div className="flex items-center gap-1.5">
+              <Input
+                id="cfg-max-per-app"
+                type="number"
+                min={0}
+                max={100000}
+                step={1}
+                value={retentionDraft.max_entries_per_app}
+                onChange={(e) => updateRetention("max_entries_per_app", e.target.value)}
+                className="font-mono"
+              />
+              <span className="shrink-0 text-[11px] text-muted-foreground">entries</span>
+            </div>
+            <p className="text-[10px] text-muted-foreground">0 = unlimited (max 100,000)</p>
+            {retentionDraft.max_entries_per_app.trim() === "0" && (
+              <p className="text-[10px] font-medium text-warning">Unlimited per app</p>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -231,8 +342,9 @@ export function StorageTab({
                 type="number"
                 min={10}
                 max={50000}
-                value={fields.max_db_size_mb}
-                onChange={(e) => update("max_db_size_mb", Number(e.target.value))}
+                step={1}
+                value={retentionDraft.max_db_size_mb}
+                onChange={(e) => updateRetention("max_db_size_mb", e.target.value)}
                 className="font-mono"
               />
               <span className="shrink-0 text-[11px] text-muted-foreground">MB</span>
