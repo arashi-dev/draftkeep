@@ -267,6 +267,8 @@ pub fn set_theme(
     state.core.save_and_reload_config(updated)?;
     apply_native_theme(&app, theme);
     let _ = app.emit("theme-changed", theme);
+    #[cfg(target_os = "android")]
+    crate::android_jni::notify_config_changed();
     Ok(theme)
 }
 

@@ -538,6 +538,22 @@ pub extern "system" fn Java_com_draftkeep_app_DraftkeepNative_isPaused(
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_draftkeep_app_DraftkeepNative_getThemeMode(
+    mut env: JNIEnv,
+    _cls: JClass,
+) -> jstring {
+    let mode = match CoreRuntime::get() {
+        Some(core) => match core.current_config().theme {
+            crate::config::ThemeMode::Light => "light",
+            crate::config::ThemeMode::Dark => "dark",
+            crate::config::ThemeMode::System => "system",
+        },
+        None => "system",
+    };
+    to_jstring(&mut env, mode)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_draftkeep_app_DraftkeepNative_isPillEnabledForApp(
     mut env: JNIEnv,
     _cls: JClass,

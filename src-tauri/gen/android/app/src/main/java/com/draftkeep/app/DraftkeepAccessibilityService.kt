@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -178,12 +179,20 @@ class DraftkeepAccessibilityService : AccessibilityService() {
     fun onConfigChanged() {
         handler.post {
             clearTemporaryHide()
+            pillController?.refreshTheme()
             val target = currentTargetRef ?: return@post
             if (DraftkeepNative.isPaused() || !DraftkeepNative.isPillEnabledForApp(target.appId, target.appLabel)) {
                 pillController?.hide()
             } else {
                 pillController?.showPill(target)
             }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        handler.post {
+            pillController?.refreshTheme()
         }
     }
 

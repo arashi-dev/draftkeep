@@ -102,6 +102,9 @@ object DraftkeepNative {
     external fun isPaused(): Boolean
 
     @JvmStatic
+    external fun getThemeMode(): String
+
+    @JvmStatic
     external fun isPillEnabledForApp(appId: String, windowTitle: String): Boolean
 
     @JvmStatic

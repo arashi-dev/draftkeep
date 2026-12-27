@@ -47,8 +47,11 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
     private val handler = Handler(Looper.getMainLooper())
 
     private var pillView: View? = null
+    private var pillIconView: ImageView? = null
+    private var pillIsDark: Boolean? = null
     private var pillParams: WindowManager.LayoutParams? = null
     private var sheetView: View? = null
+    private var sheetIsDark: Boolean? = null
     private var sheetParams: WindowManager.LayoutParams? = null
 
     private var currentTarget: TargetFieldRef? = null
@@ -71,8 +74,46 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
     ).toInt()
 
     private fun isDarkMode(): Boolean {
-        val mask = service.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        return mask == Configuration.UI_MODE_NIGHT_YES
+        val mode = try {
+            DraftkeepNative.getThemeMode()
+        } catch (_: Throwable) {
+            "system"
+        }
+        return when (mode) {
+            "dark" -> true
+            "light" -> false
+            else -> {
+                val mask = service.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                mask == Configuration.UI_MODE_NIGHT_YES
+            }
+        }
+    }
+
+    private fun applyPillTheme(badge: View, iconView: ImageView?, dark: Boolean) {
+        val bgColor = if (dark) Color.parseColor("#18181B") else Color.parseColor("#FAFAF8")
+        val strokeColor = if (dark) Color.parseColor("#3F3F46") else Color.parseColor("#D4D4D8")
+        val markRes = if (dark) R.drawable.ic_draftkeep_mark_dark else R.drawable.ic_draftkeep_mark
+        badge.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(bgColor)
+            setStroke(dp(1), strokeColor)
+        }
+        iconView?.setImageResource(markRes)
+        pillIsDark = dark
+    }
+
+    fun refreshTheme() {
+        val dark = isDarkMode()
+        val pill = pillView
+        if (pill != null && pillIsDark != dark) {
+            applyPillTheme(pill, pillIconView, dark)
+        }
+        if (sheetView != null && sheetIsDark != dark) {
+            val prevFilter = filterCurrentApp
+            val prevQuery = currentQuery
+            collapseSheet()
+            expandSheet(preserveFilter = prevFilter, preserveQuery = prevQuery)
+        }
     }
 
     private fun screenMetrics(): Triple<Int, Int, Int> {
@@ -113,6 +154,7 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
     fun showPill(target: TargetFieldRef) {
         currentTarget = target
         if (sheetView != null) {
+            refreshTheme()
             return
         }
         val (screenW, safeBottom, _) = screenMetrics()
@@ -127,6 +169,10 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
         val existing = pillView
         val params = pillParams
         if (existing != null && params != null) {
+            val dark = isDarkMode()
+            if (pillIsDark != dark) {
+                applyPillTheme(existing, pillIconView, dark)
+            }
             // Avoid redundant WindowManager relayouts (prevents accessibility event churn & drag fighting).
             if (isDragging || (params.x == xPos && params.y == yPos)) {
                 return
@@ -155,20 +201,15 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
             y = yPos
         }
 
+        val iconView = ImageView(service).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
         val badge = FrameLayout(service).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#FAFAF8"))
-                setStroke(dp(1), Color.parseColor("#D4D4D8"))
-            }
             elevation = dp(6).toFloat()
             contentDescription = "Open Draftkeep quick history"
             addView(
-                ImageView(service).apply {
-                    setImageResource(R.drawable.ic_draftkeep_mark)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                },
+                iconView,
                 FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
@@ -178,6 +219,7 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
                 }
             )
         }
+        applyPillTheme(badge, iconView, isDarkMode())
 
         var downRawX = 0f
         var downRawY = 0f
@@ -242,9 +284,12 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
         try {
             wm.addView(badge, lp)
             pillView = badge
+            pillIconView = iconView
             pillParams = lp
         } catch (_: Throwable) {
             pillView = null
+            pillIconView = null
+            pillIsDark = null
             pillParams = null
         }
     }
@@ -267,15 +312,17 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
             }
         }
         pillView = null
+        pillIconView = null
+        pillIsDark = null
         pillParams = null
     }
 
-    private fun expandSheet() {
+    private fun expandSheet(preserveFilter: Boolean = true, preserveQuery: String = "") {
         if (sheetView != null) return
         val target = currentTarget ?: return
         removePillView()
-        filterCurrentApp = true
-        currentQuery = ""
+        filterCurrentApp = preserveFilter
+        currentQuery = preserveQuery
 
         val dark = isDarkMode()
         val bgCard = if (dark) Color.parseColor("#18181B") else Color.parseColor("#FFFFFF")
@@ -336,7 +383,7 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         val filterBtn = TextView(service).apply {
-            text = target.appLabel.take(16)
+            text = if (filterCurrentApp) target.appLabel.take(16) else "All apps"
             textSize = 11f
             setTextColor(fgPrimary)
             setPadding(dp(10), dp(6), dp(10), dp(6))
@@ -369,6 +416,10 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
         // Search input (focusable only when explicitly tapped so target app keeps focus by default)
         val search = EditText(service).apply {
             hint = "Search saved drafts..."
+            if (currentQuery.isNotEmpty()) {
+                setText(currentQuery)
+                setSelection(currentQuery.length)
+            }
             textSize = 13f
             setTextColor(fgPrimary)
             setHintTextColor(fgMuted)
@@ -523,10 +574,12 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
         try {
             wm.addView(root, lp)
             sheetView = root
+            sheetIsDark = dark
             sheetParams = lp
             reloadEntries()
         } catch (_: Throwable) {
             sheetView = null
+            sheetIsDark = null
             sheetParams = null
             showPill(target)
         }
@@ -580,6 +633,7 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
             }
         }
         sheetView = null
+        sheetIsDark = null
         sheetParams = null
         entriesContainer = null
         filterButton = null
