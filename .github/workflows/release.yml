@@ -164,12 +164,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Setup JDK 21 (for Android keystore validation)
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
           cache: npm
 
       - name: Install Rust stable
