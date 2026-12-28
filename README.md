@@ -109,15 +109,20 @@ See [SECURITY.md](SECURITY.md) for the vulnerability disclosure policy and full 
 
 ## Platform Support
 
-| Platform | Capture Backend | Distribution & Status |
-| :--- | :--- | :--- |
-| **Windows** | UI Automation + `WH_KEYBOARD_LL` fallback | NSIS / MSI (verified host build) |
-| **macOS** | TCC checks + Secure Input monitoring | ARM64 & x64 (`AXUIElement` / `CGEventTap` loop pending host verification) |
-| **Linux (Wayland)** | AT-SPI2-only (no elevated permissions) | AppImage (self-update) · `.deb` · `.rpm` |
-| **Linux (X11)** | AT-SPI2 + X11 session detection | XInput2/XRecord fallback loop pending host verification |
-| **Android** | `AccessibilityService` + floating pill | Sideloaded APK via GitHub Releases |
+[![Latest release](https://img.shields.io/github/v/release/arashi-dev/draftkeep?include_prereleases&style=flat-square&label=latest&color=10b981&labelColor=18181b)](https://github.com/arashi-dev/draftkeep/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/arashi-dev/draftkeep/total?style=flat-square&color=27272a&labelColor=18181b)](https://github.com/arashi-dev/draftkeep/releases)
 
-> OS code signing (Windows Authenticode / macOS notarization) is not yet enabled on `v0.1.0`. See [docs/platform-notes.md](docs/platform-notes.md) for setup checklists and measured WAL benchmarks (`0.61 ms/char` with `synchronous = FULL`).
+Latest version: **[v0.1.0](https://github.com/arashi-dev/draftkeep/releases/tag/v0.1.0)** — grab the installer for your platform below, or browse [all releases](https://github.com/arashi-dev/draftkeep/releases).
+
+| Platform | Download (`v0.1.0`) | Capture Backend | Status |
+| :--- | :--- | :--- | :--- |
+| **Windows** (`x64`) | [![Download NSIS .exe](https://img.shields.io/badge/download-NSIS%20.exe-10b981?style=flat-square&labelColor=18181b)](https://github.com/arashi-dev/draftkeep/releases/download/v0.1.0/Draftkeep_0.1.0_x64-setup.exe) [![Download .msi](https://img.shields.io/badge/download-.msi-27272a?style=flat-square&labelColor=18181b)](https://github.com/arashi-dev/draftkeep/releases/download/v0.1.0/Draftkeep_0.1.0_x64_en-US.msi) | UI Automation + `WH_KEYBOARD_LL` fallback | Verified host build |
+| **macOS** (`ARM64` & `x64`) | [![Download ARM64 .dmg](https://img.shields.io/badge/download-ARM64%20.dmg-10b981?style=flat-square&labelColor=18181b)](https://github.com/arashi-dev/draftkeep/releases/download/v0.1.0/Draftkeep_0.1.0_aarch64.dmg) [![Download x64 .dmg](https://img.shields.io/badge/download-x64%20.dmg-27272a?style=flat-square&labelColor=18181b)](https://github.com/arashi-dev/draftkeep/releases/download/v0.1.0/Draftkeep_0.1.0_x64.dmg) | TCC checks + Secure Input monitoring | `AXUIElement` / `CGEventTap` loop pending host verification |
+| **Linux (Wayland)** (`x64`) | [![Download AppImage](https://img.shields.io/badge/download-AppImage-10b981?style=flat-square&labelColor=18181b)](https://github.com/arashi-dev/draftkeep/releases/download/v0.1.0/Draftkeep_0.1.0_amd64.AppImage) [![Download .deb](https://img.shields.io/badge/download-.deb-27272a?style=flat-square&labelColor=18181b)](https://github.com/arashi-dev/draftkeep/releases/download/v0.1.0/Draftkeep_0.1.0_amd64.deb) [![Download .rpm](https://img.shields.io/badge/download-.rpm-27272a?style=flat-square&labelColor=18181b)](https://github.com/arashi-dev/draftkeep/releases/download/v0.1.0/Draftkeep-0.1.0-1.x86_64.rpm) | AT-SPI2-only (no elevated permissions) | AppImage supports in-app self-update |
+| **Linux (X11)** (`x64`) | Same Linux packages above | AT-SPI2 + X11 session detection | XInput2/XRecord fallback loop pending host verification |
+| **Android** (`universal`, `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) | [![Download APK](https://img.shields.io/badge/download-APK%20(latest)-27272a?style=flat-square&labelColor=18181b)](https://github.com/arashi-dev/draftkeep/releases/latest) | `AccessibilityService` + floating pill | Sideloaded signed APKs via GitHub Releases *(publishing starts next release build)* |
+
+> OS code signing (Windows Authenticode / macOS notarization) is not yet enabled on `v0.1.0`. Android releases publish signed APKs for all four ABIs plus `universal` alongside `SHA256SUMS-android.txt`. See [docs/platform-notes.md](docs/platform-notes.md) for setup checklists and measured WAL benchmarks (`0.61 ms/char` with `synchronous = FULL`).
 
 ---
 
