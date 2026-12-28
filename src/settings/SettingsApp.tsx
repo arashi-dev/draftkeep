@@ -268,7 +268,7 @@ function SettingsShell() {
       if (next.phase === "available" && next.available_version) {
         toast.push(`Update v${next.available_version} is available.`, "info");
       } else if (next.phase === "up_to_date") {
-        toast.push(`Draftkeep v${next.current_version} is up to date.`);
+        toast.push(`DraftKeep v${next.current_version} is up to date.`);
       }
     } catch (err) {
       toast.push(String(err), "error");
@@ -323,7 +323,7 @@ function SettingsShell() {
         <div className="space-y-2 px-1.5 pb-3 pt-1">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-semibold tracking-tight">
-              Draftkeep
+              DraftKeep
             </span>
             {updateState?.current_version && (
               <span className="font-mono text-[10px] text-muted-foreground">

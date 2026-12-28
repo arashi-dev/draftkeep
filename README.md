@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="docs/assets/social-preview.png" alt="Draftkeep — Local-only, encrypted safekeeping for everything you type" width="100%" />
+<img src="docs/assets/social-preview.png" alt="DraftKeep — Local-only, encrypted safekeeping for everything you type" width="100%" />
 
 <br />
 
@@ -30,7 +30,7 @@
 
 ## Contents
 
-- [Why Draftkeep](#why-draftkeep)
+- [Why DraftKeep](#why-draftkeep)
 - [Quick Overlay](#quick-overlay)
 - [Android](#android)
 - [Privacy & Security](#privacy--security)
@@ -40,12 +40,12 @@
 
 ---
 
-## Why Draftkeep
+## Why DraftKeep
 
-Crashed tabs, accidental clears, and messages deleted right after sending shouldn't erase your work. Draftkeep captures text continuously into a local encrypted database built with **Tauri v2**, **Rust**, and **React**.
+Crashed tabs, accidental clears, and messages deleted right after sending shouldn't erase your work. DraftKeep captures text continuously into a local encrypted database built with **Tauri v2**, **Rust**, and **React**.
 
 <p align="center">
-  <img src="docs/assets/hero-showcase.jpg" alt="Draftkeep desktop Quick Overlay and Android companion app" width="100%" />
+  <img src="docs/assets/hero-showcase.jpg" alt="DraftKeep desktop Quick Overlay and Android companion app" width="100%" />
 </p>
 
 - **Zero-effort snapshots** — freezes immutable drafts on `Enter`/`Ctrl+Enter`, clears, shrinks, focus switches, and idle timeouts.
@@ -60,7 +60,7 @@ Crashed tabs, accidental clears, and messages deleted right after sending should
 Hit `CmdOrCtrl+Shift+M` anywhere to search, filter (`All`, `Pinned`, `Live`), preview, and copy recovered text without breaking flow.
 
 <p align="center">
-  <img src="docs/assets/mockup-overlay.jpg" alt="Draftkeep Quick Overlay split-pane mockup" width="100%" />
+  <img src="docs/assets/mockup-overlay.jpg" alt="DraftKeep Quick Overlay split-pane mockup" width="100%" />
 </p>
 
 | Shortcut | Action |
@@ -74,15 +74,15 @@ Hit `CmdOrCtrl+Shift+M` anywhere to search, filter (`All`, `Pinned`, `Live`), pr
 
 ## Android
 
-No custom keyboard required. Draftkeep runs as an OS-managed `AccessibilityService` backed by the same Rust core, with a contextual floating pill that appears only on allowed, non-password text fields.
+No custom keyboard required. DraftKeep runs as an OS-managed `AccessibilityService` backed by the same Rust core, with a contextual floating pill that appears only on allowed, non-password text fields.
 
 <p align="center">
-  <img src="docs/assets/mockup-android.jpg" alt="Draftkeep Android history app and contextual floating pill with FLAG_SECURE quick sheet" width="100%" />
+  <img src="docs/assets/mockup-android.jpg" alt="DraftKeep Android history app and contextual floating pill with FLAG_SECURE quick sheet" width="100%" />
 </p>
 
 - **Contextual floating pill** — draggable `TYPE_ACCESSIBILITY_OVERLAY` (no draw-over-apps permission needed).
 - **Screenshot-protected quick sheet** — sets `FLAG_SECURE` and filters drafts to the active app by default.
-- **Quick Settings tiles & selection menu** — one-tap **Pause / Resume**, **Open Draftkeep**, and `ACTION_PROCESS_TEXT` lookup.
+- **Quick Settings tiles & selection menu** — one-tap **Pause / Resume**, **Open DraftKeep**, and `ACTION_PROCESS_TEXT` lookup.
 - **Sideloaded APK** — distributed via GitHub Releases. On Android 13+, enable **App Info → ⋮ → Allow restricted settings** before turning on Accessibility.
 
 ---
@@ -92,7 +92,7 @@ No custom keyboard required. Draftkeep runs as an OS-managed `AccessibilityServi
 Drafts, history, and settings never leave your device. The WebView runs under `connect-src 'none'` with zero HTTP, shell, or arbitrary filesystem permissions.
 
 <p align="center">
-  <img src="docs/assets/architecture-privacy.jpg" alt="Draftkeep local-only privacy gate and ChaCha20-Poly1305 encryption pipeline" width="100%" />
+  <img src="docs/assets/architecture-privacy.jpg" alt="DraftKeep local-only privacy gate and ChaCha20-Poly1305 encryption pipeline" width="100%" />
 </p>
 
 | Layer | Guarantee |

@@ -202,7 +202,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ needs.verify-release.outputs.tag }}
-          releaseName: "Draftkeep ${{ needs.verify-release.outputs.tag }}"
+          releaseName: "DraftKeep ${{ needs.verify-release.outputs.tag }}"
           releaseDraft: false
           prerelease: false
           generateReleaseNotes: true
@@ -392,7 +392,7 @@ jobs:
             fi
             echo "Verifying signature for $SRC..."
             "$APKSIGNER" verify --print-certs "$SRC"
-            cp "$SRC" "$OUT_DIR/Draftkeep_${VERSION}_${ABI}.apk"
+            cp "$SRC" "$OUT_DIR/DraftKeep_${VERSION}_${ABI}.apk"
           done
 
           if find "$OUT_DIR" -name '*.aab' | grep -q .; then
@@ -400,7 +400,7 @@ jobs:
             exit 1
           fi
 
-          (cd "$OUT_DIR" && sha256sum Draftkeep_*.apk > SHA256SUMS-android.txt)
+          (cd "$OUT_DIR" && sha256sum DraftKeep_*.apk > SHA256SUMS-android.txt)
           cat "$OUT_DIR/SHA256SUMS-android.txt"
 
       - name: Upload Android APK workflow artifact

@@ -47,7 +47,7 @@ pub fn run() {
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
-        let autostart_builder = tauri_plugin_autostart::Builder::new().app_name("Draftkeep");
+        let autostart_builder = tauri_plugin_autostart::Builder::new().app_name("DraftKeep");
         #[cfg(target_os = "macos")]
         let autostart_builder =
             autostart_builder.macos_launcher(tauri_plugin_autostart::MacosLauncher::LaunchAgent);
@@ -151,7 +151,7 @@ pub fn run() {
                 app.state::<updater::UpdateManager>()
                     .set_menu_item(mi_updates.clone());
                 let sep = PredefinedMenuItem::separator(app)?;
-                let mi_quit = MenuItem::with_id(app, "quit", "Quit Draftkeep", true, None::<&str>)?;
+                let mi_quit = MenuItem::with_id(app, "quit", "Quit DraftKeep", true, None::<&str>)?;
                 let menu = Menu::with_items(
                     app,
                     &[
@@ -172,9 +172,9 @@ pub fn run() {
                         active_icon
                     })
                     .tooltip(if starts_paused {
-                        "Draftkeep (Paused)"
+                        "DraftKeep (Paused)"
                     } else {
-                        "Draftkeep (Active)"
+                        "DraftKeep (Active)"
                     })
                     .menu(&menu)
                     .show_menu_on_left_click(false)

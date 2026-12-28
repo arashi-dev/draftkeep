@@ -70,7 +70,7 @@ export function UpdatesTab({
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground">
-            Android APKs are distributed through Draftkeep&apos;s official GitHub Releases page.
+            Android APKs are distributed through DraftKeep&apos;s official GitHub Releases page.
           </p>
         </header>
 
@@ -85,7 +85,7 @@ export function UpdatesTab({
             <Alert variant="neutral">
               <Info />
               <AlertDescription className="text-xs">
-                Draftkeep keeps your drafts and configuration strictly on-device with zero sync or background network requests on Android.
+                DraftKeep keeps your drafts and configuration strictly on-device with zero sync or background network requests on Android.
               </AlertDescription>
             </Alert>
             <Button onClick={() => void onOpenReleasePage(state.release_url)}>
@@ -109,7 +109,7 @@ export function UpdatesTab({
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground">
-            Check GitHub Releases for signed Draftkeep updates and install them automatically.
+            Check GitHub Releases for signed DraftKeep updates and install them automatically.
           </p>
         </div>
 
@@ -171,7 +171,7 @@ export function UpdatesTab({
             <div className="flex items-center gap-2.5 text-xs text-foreground">
               <CheckCircle2 className="size-4 shrink-0 text-success" />
               <span>
-                Draftkeep <span className="font-mono">v{state.current_version}</span> is the latest available version.
+                DraftKeep <span className="font-mono">v{state.current_version}</span> is the latest available version.
               </span>
             </div>
           )}
@@ -233,7 +233,7 @@ export function UpdatesTab({
                 <div className="flex items-center gap-2.5 text-xs text-foreground">
                   <Loader2 className="size-4 shrink-0 animate-spin" />
                   <span>
-                    Applying update. Draftkeep will close and reopen automatically.
+                    Applying update. DraftKeep will close and reopen automatically.
                   </span>
                 </div>
               )}
@@ -276,7 +276,7 @@ export function UpdatesTab({
 
                   {state.self_update_supported && (
                     <p className="text-[11px] text-muted-foreground">
-                      Draftkeep verifies the Ed25519 signature, stops capture cleanly, installs the update, and relaunches automatically.
+                      DraftKeep verifies the Ed25519 signature, stops capture cleanly, installs the update, and relaunches automatically.
                     </p>
                   )}
                 </div>
@@ -305,7 +305,7 @@ export function UpdatesTab({
         <CardHeader>
           <CardTitle>Update Preferences</CardTitle>
           <CardDescription>
-            Draftkeep never sends your drafts or settings over the network. Update checks only fetch release metadata from GitHub Releases.
+            DraftKeep never sends your drafts or settings over the network. Update checks only fetch release metadata from GitHub Releases.
           </CardDescription>
         </CardHeader>
         <CardContent>

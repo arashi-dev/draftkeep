@@ -57,9 +57,9 @@ pub fn update_tray_visuals(app: &AppHandle, state: &AppState, paused: bool) {
         };
         let _ = tray.set_icon(Some(icon));
         let tooltip = if paused {
-            "Draftkeep (Paused)"
+            "DraftKeep (Paused)"
         } else {
-            "Draftkeep (Active)"
+            "DraftKeep (Active)"
         };
         let _ = tray.set_tooltip(Some(tooltip));
     }
@@ -121,7 +121,7 @@ pub fn open_settings_window(app: &AppHandle, initial_tab: Option<&str>) {
     }
     if let Ok(win) =
         WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App("settings.html".into()))
-            .title("Draftkeep — History & Settings")
+            .title("DraftKeep — History & Settings")
             .inner_size(960.0, 660.0)
             .min_inner_size(760.0, 520.0)
             .theme(native)

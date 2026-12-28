@@ -6,13 +6,13 @@ import android.content.Intent
 import android.util.Log
 
 /**
- * Post-unlock (`directBootAware="false"`) receiver that warms up Draftkeep's shared Rust
+ * Post-unlock (`directBootAware="false"`) receiver that warms up DraftKeep's shared Rust
  * `CoreRuntime` silently after boot or sideloaded APK replacement when startup is enabled.
  * Never launches an Activity.
  */
 class BootReceiver : BroadcastReceiver() {
     companion object {
-        private const val TAG = "DraftkeepBoot"
+        private const val TAG = "DraftKeepBoot"
     }
 
     override fun onReceive(context: Context, intent: Intent?) {

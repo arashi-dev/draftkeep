@@ -366,7 +366,7 @@ export function StorageTab({
                 Use Tauri accelerator syntax such as <code className="font-mono">CmdOrCtrl+Shift+M</code>.
               </>
             ) : (
-              "Control whether Draftkeep prepares capture automatically after your device unlocks."
+              "Control whether DraftKeep prepares capture automatically after your device unlocks."
             )}
           </CardDescription>
         </CardHeader>
@@ -411,8 +411,8 @@ export function StorageTab({
                 </Label>
                 <p className="text-[11px] text-muted-foreground">
                   {isMobile
-                    ? "Prepares Draftkeep in the background after device unlock. When off, capture stays paused after reboot until you open Draftkeep or resume from Quick Settings."
-                    : "Starts Draftkeep quietly in your system tray when you sign in. You can also disable it in Task Manager or Login Items."}
+                    ? "Prepares DraftKeep in the background after device unlock. When off, capture stays paused after reboot until you open DraftKeep or resume from Quick Settings."
+                    : "Starts DraftKeep quietly in your system tray when you sign in. You can also disable it in Task Manager or Login Items."}
                 </p>
               </div>
               <Switch

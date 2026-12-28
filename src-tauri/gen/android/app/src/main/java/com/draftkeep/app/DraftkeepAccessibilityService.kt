@@ -31,7 +31,7 @@ data class TargetFieldRef(
 
 class DraftkeepAccessibilityService : AccessibilityService() {
     companion object {
-        private const val TAG = "DraftkeepA11y"
+        private const val TAG = "DraftKeepA11y"
         private const val EMPTY_DEBOUNCE_MS = 300L
         private const val HIDE_PILL_DEBOUNCE_MS = 180L
         private const val CONTENT_THROTTLE_MS = 180L
@@ -74,7 +74,7 @@ class DraftkeepAccessibilityService : AccessibilityService() {
                 DraftkeepNative.setPaused(true)
             }
         } catch (t: Throwable) {
-            Log.e(TAG, "Failed to initialize Draftkeep native core", t)
+            Log.e(TAG, "Failed to initialize DraftKeep native core", t)
         }
         pillController = FloatingPillController(this)
     }
@@ -251,7 +251,7 @@ class DraftkeepAccessibilityService : AccessibilityService() {
 
     fun copyToClipboard(text: String) {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-        cm.setPrimaryClip(ClipData.newPlainText("Draftkeep", text))
+        cm.setPrimaryClip(ClipData.newPlainText("DraftKeep", text))
     }
 
     fun clearAppHistory(appId: String): Long {

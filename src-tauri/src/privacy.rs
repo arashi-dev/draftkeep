@@ -389,7 +389,7 @@ mod tests {
         let android_self = FocusContext {
             app_id: "com.draftkeep.app".to_string(),
             process_name: "com.draftkeep.app".to_string(),
-            window_title: "Draftkeep".to_string(),
+            window_title: "DraftKeep".to_string(),
             window_handle_id: 1,
             element_id: Some("search_input".to_string()),
             process_id: None,

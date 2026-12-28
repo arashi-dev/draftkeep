@@ -189,7 +189,7 @@ pub fn open_release_page(app: &AppHandle, url: Option<String>) -> Result<(), Str
         .filter(|u| !u.trim().is_empty())
         .unwrap_or_else(|| RELEASES_LATEST_URL.to_string());
     if !is_allowed_release_url(&target) {
-        return Err("Refusing to open untrusted URL outside Draftkeep GitHub releases.".to_string());
+        return Err("Refusing to open untrusted URL outside DraftKeep GitHub releases.".to_string());
     }
     app.opener()
         .open_url(target, None::<&str>)
@@ -526,7 +526,7 @@ fn notify_once_for_version(app: &AppHandle, mgr: &UpdateManager, version: &str) 
     let _ = app
         .notification()
         .builder()
-        .title(format!("Draftkeep v{} is available", version))
+        .title(format!("DraftKeep v{} is available", version))
         .body("Open History & Settings -> Updates to download and install.")
         .show();
 }

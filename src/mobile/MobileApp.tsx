@@ -348,7 +348,7 @@ function MobileShell() {
       >
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-semibold tracking-tight">
-            Draftkeep
+            DraftKeep
           </span>
           <Badge variant={status?.paused ? "warning" : "success"}>
             <span
@@ -406,7 +406,7 @@ function MobileShell() {
                   <AlertDescription className="space-y-1 text-xs">
                     <p>
                       On Android 13+ sideloaded APKs, open <strong>App Info</strong> → menu (⋮) →{" "}
-                      <strong>Allow restricted settings</strong>, then enable <strong>Draftkeep</strong> in Accessibility Settings.
+                      <strong>Allow restricted settings</strong>, then enable <strong>DraftKeep</strong> in Accessibility Settings.
                     </p>
                   </AlertDescription>
                   <div className="flex flex-wrap gap-2 pt-1">

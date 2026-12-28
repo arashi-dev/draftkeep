@@ -105,7 +105,7 @@ export function DiagnosticsTab({
             <div>
               <AlertTitle>Encrypted storage unavailable</AlertTitle>
               <AlertDescription>
-                Capture is paused because Draftkeep refuses plaintext fallback: {status.storage_error}
+                Capture is paused because DraftKeep refuses plaintext fallback: {status.storage_error}
               </AlertDescription>
             </div>
           </Alert>
@@ -118,7 +118,7 @@ export function DiagnosticsTab({
               <AlertTitle>Accessibility-only capture mode</AlertTitle>
               <AlertDescription>
                 {status.platform_status.platform === "android"
-                  ? "Capturing editable non-password text via Draftkeep's Android Accessibility Service. Android 14+ views marked accessibilityDataSensitive are hidden by the OS, and some mobile browsers do not expose incognito state in window titles."
+                  ? "Capturing editable non-password text via DraftKeep's Android Accessibility Service. Android 14+ views marked accessibilityDataSensitive are hidden by the OS, and some mobile browsers do not expose incognito state in window titles."
                   : "Running without global hook fallback. On Linux Wayland v1 this requires zero elevated permissions."}
               </AlertDescription>
             </div>

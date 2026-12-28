@@ -37,7 +37,7 @@ fn compile_sqlite3mc() {
         build.define("HAVE_USLEEP", Some("1"));
     }
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
-        // Draftkeep uses ChaCha20-Poly1305; omit ARM AES/AEGIS hardware intrinsics so sqlite3mc
+        // DraftKeep uses ChaCha20-Poly1305; omit ARM AES/AEGIS hardware intrinsics so sqlite3mc
         // compiles cleanly across Android NDK toolchains (including NDK 23 + API 24).
         build.define("SQLITE3MC_OMIT_AES_HARDWARE_SUPPORT", Some("1"));
         build.define("HAVE_CIPHER_AEGIS", Some("0"));

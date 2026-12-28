@@ -14,7 +14,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Hardware-backed Android Keystore wrapper for Draftkeep's 256-bit SQLite3MC master key.
+ * Hardware-backed Android Keystore wrapper for DraftKeep's 256-bit SQLite3MC master key.
  *
  * The raw DB key is generated in Rust (`getrandom`), encrypted here with a non-exportable
  * AES-256-GCM key in `AndroidKeyStore`, and persisted under `context.noBackupFilesDir`.

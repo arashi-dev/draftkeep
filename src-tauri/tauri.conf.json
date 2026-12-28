@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Draftkeep",
+  "productName": "DraftKeep",
   "version": "0.2.0",
   "identifier": "com.draftkeep.app",
   "build": {
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "overlay",
-        "title": "Draftkeep",
+        "title": "DraftKeep",
         "url": "overlay.html",
         "width": 720,
         "height": 460,

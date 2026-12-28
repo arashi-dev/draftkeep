@@ -4,7 +4,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Draftkeep mark centered inside the 66dp adaptive safe zone (512px mark center = 256, 266) -->
+    <!-- DraftKeep mark centered inside the 66dp adaptive safe zone (512px mark center = 256, 266) -->
     <group
         android:scaleX="0.16"
         android:scaleY="0.16"

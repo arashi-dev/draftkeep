@@ -207,7 +207,7 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
         }
         val badge = FrameLayout(service).apply {
             elevation = dp(6).toFloat()
-            contentDescription = "Open Draftkeep quick history"
+            contentDescription = "Open DraftKeep quick history"
             addView(
                 iconView,
                 FrameLayout.LayoutParams(
@@ -376,7 +376,7 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
             gravity = Gravity.CENTER_VERTICAL
         }
         val title = TextView(service).apply {
-            text = "Draftkeep"
+            text = "DraftKeep"
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(fgPrimary)
@@ -542,7 +542,7 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
             layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
         }
         val settingsBtn = TextView(service).apply {
-            text = "Open Draftkeep"
+            text = "Open DraftKeep"
             textSize = 12f
             isSingleLine = true
             typeface = Typeface.DEFAULT_BOLD

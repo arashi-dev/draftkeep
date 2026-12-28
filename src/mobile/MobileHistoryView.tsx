@@ -442,7 +442,7 @@ export function MobileHistoryView({
             <p className="max-w-[240px] text-xs text-muted-foreground">
               {hasActiveFilters
                 ? "Try clearing your search or filter chips."
-                : "Start typing in any app while Draftkeep is active to see recovered drafts here."}
+                : "Start typing in any app while DraftKeep is active to see recovered drafts here."}
             </p>
             {hasActiveFilters && (
               <Button

@@ -192,7 +192,7 @@ function bumpVersions(nextArg) {
     }
   }
 
-  console.log(`\nBumped Draftkeep to ${nextVersion}:`);
+  console.log(`\nBumped DraftKeep to ${nextVersion}:`);
   checkVersions(nextVersion);
   console.log(`\nNext steps:`);
   console.log(`  git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/tauri.android.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock`);

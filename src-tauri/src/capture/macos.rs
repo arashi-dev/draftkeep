@@ -152,7 +152,7 @@ fn inspect_macos_permissions(mode: CaptureMode) -> PlatformStatus {
                 } else {
                     PermissionState::Missing
                 },
-                guidance: "Enable Draftkeep under System Settings -> Privacy & Security -> Accessibility."
+                guidance: "Enable DraftKeep under System Settings -> Privacy & Security -> Accessibility."
                     .to_string(),
             },
             PermissionEntry {
@@ -162,7 +162,7 @@ fn inspect_macos_permissions(mode: CaptureMode) -> PlatformStatus {
                 } else {
                     PermissionState::Missing
                 },
-                guidance: "Enable Draftkeep under System Settings -> Privacy & Security -> Input Monitoring for fallback capture and Enter boundary detection."
+                guidance: "Enable DraftKeep under System Settings -> Privacy & Security -> Input Monitoring for fallback capture and Enter boundary detection."
                     .to_string(),
             },
         ],

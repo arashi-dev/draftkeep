@@ -63,7 +63,7 @@ impl AndroidEventSink {
 
 pub fn android_status(service_connected: bool, extra_notice: Option<String>) -> PlatformStatus {
     let mut notices = vec![
-        "Android captures editable non-password text via Draftkeep's Accessibility Service (no custom keyboard required).".to_string(),
+        "Android captures editable non-password text via DraftKeep's Accessibility Service (no custom keyboard required).".to_string(),
         "For sideloaded APKs on Android 13+, open App Info -> menu (⋮) -> Allow restricted settings before enabling Accessibility.".to_string(),
         "Apps that mark fields with accessibilityDataSensitive (Android 14+) are hidden by the OS and respected automatically.".to_string(),
     ];
@@ -90,9 +90,9 @@ pub fn android_status(service_connected: bool, extra_notice: Option<String>) -> 
             name: "Accessibility Service".to_string(),
             state: perm_state,
             guidance: if service_connected {
-                "Draftkeep Accessibility Service is enabled and connected.".to_string()
+                "DraftKeep Accessibility Service is enabled and connected.".to_string()
             } else {
-                "Enable Draftkeep in Android Settings -> Accessibility. For sideloaded APKs, allow restricted settings in App Info first.".to_string()
+                "Enable DraftKeep in Android Settings -> Accessibility. For sideloaded APKs, allow restricted settings in App Info first.".to_string()
             },
         }],
         notices,

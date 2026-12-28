@@ -10,8 +10,8 @@
   - `synchronous = FULL`: `0.61 ms/char` (chosen default for power-loss durability)
 - **Chromium / Electron lazy accessibility**: Reading `TextPattern` / `ValuePattern` on Chromium/Electron controls may incur initial lazy-tree activation latency on the first query. Verify Notepad, Chrome, Discord/Slack/VS Code, a password input, and Windows Terminal (default-excluded).
 - **Launch on startup**:
-  - Enabled by default (`AppConfig::autostart = true`). On first **release** launch (`!config.json` and `#[cfg(not(debug_assertions))]`), Draftkeep registers once via `tauri-plugin-autostart` under the display name `Draftkeep` and persists `config.json` (saving `autostart: false` if OS registration fails). Debug builds (`tauri dev`) never auto-register.
-  - Subsequent launches never call `enable()` automatically, so disabling `Draftkeep` in Windows Task Manager (`Explorer\StartupApproved\Run`) or macOS Login Items is preserved.
+  - Enabled by default (`AppConfig::autostart = true`). On first **release** launch (`!config.json` and `#[cfg(not(debug_assertions))]`), DraftKeep registers once via `tauri-plugin-autostart` under the display name `DraftKeep` and persists `config.json` (saving `autostart: false` if OS registration fails). Debug builds (`tauri dev`) never auto-register.
+  - Subsequent launches never call `enable()` automatically, so disabling `DraftKeep` in Windows Task Manager (`Explorer\StartupApproved\Run`) or macOS Login Items is preserved.
   - `get_config()` reconciles `autostart` with live `app.autolaunch().is_enabled()`, `SettingsApp.tsx` refreshes config on entering the Storage tab, and `update_config()` diffs against the live OS state so saving unrelated settings never re-enables a Task Manager override (flipping the switch back ON in Settings does clear the override).
   - *Elevated launch note*: `tauri-plugin-autostart` uses `WindowsEnableMode::Dynamic` (writes `HKCU\...\Run` normally, `HKLM\...\Run` only if first launch runs elevated).
 
@@ -29,7 +29,7 @@
 - **Wayland (`src-tauri/src/capture/linux_wayland.rs`)**: AT-SPI2-only via pure-Rust `atspi` (`TextChangedEvent`, `TextProxy`, `Role::PasswordText`, `State::Protected`). Reports `CaptureMode::AccessibilityOnly`. Requires zero elevated permissions or udev rules.
 - **X11 (`src-tauri/src/capture/linux_x11.rs`)**: Reuses the AT-SPI2 stream and connects to X11 via `x11rb`. Full XInput2/XRecord fallback event loop remains to be completed and compile/runtime-verified on an X11 Linux host.
 - **Session selection**: Runtime switch via `WAYLAND_DISPLAY` / `XDG_SESSION_TYPE`.
-- **Launch on startup limitation**: `auto-launch 0.6.1`'s `is_enabled()` only checks whether `~/.config/autostart/Draftkeep.desktop` exists and does not inspect `Hidden=true` or `X-GNOME-Autostart-enabled=false` written by some desktop startup managers.
+- **Launch on startup limitation**: `auto-launch 0.6.1`'s `is_enabled()` only checks whether `~/.config/autostart/DraftKeep.desktop` exists and does not inspect `Hidden=true` or `X-GNOME-Autostart-enabled=false` written by some desktop startup managers.
 - **Manual verification checklist (on Linux)**:
   1. On Wayland: confirm Settings Diagnostics shows `accessibility_only` mode with no elevation prompt.
   2. Test GTK/Qt/Firefox/Chromium editable fields and password inputs (`ROLE_PASSWORD_TEXT` dropped).
@@ -52,12 +52,12 @@
 - **Contextual floating pill, Quick Settings tiles & selection bar**:
   - Draggable `TYPE_ACCESSIBILITY_OVERLAY` floating pill (no `SYSTEM_ALERT_WINDOW` permission) shown only on allowed, non-password editable focus; hidden immediately when paused, in `com.draftkeep.app`, on excluded apps, or on sensitive fields.
   - Expanded native Kotlin quick-history sheet sets `FLAG_SECURE` (blocked from screenshots/recordings), defaults to active `packageName` filter with an `All apps` toggle, and inserts via `ACTION_SET_TEXT` when empty (clipboard fallback) or copies with explicit `Replace` when non-empty.
-  - Includes **Open Draftkeep** and **Pause / Resume** Quick Settings tiles plus `ACTION_PROCESS_TEXT` text-selection integration.
+  - Includes **Open DraftKeep** and **Pause / Resume** Quick Settings tiles plus `ACTION_PROCESS_TEXT` text-selection integration.
 - **Cross-compilation notes**:
-  - `src-tauri/build.rs` checks `CARGO_CFG_TARGET_FAMILY == "unix"` for `HAVE_USLEEP=1` and sets `SQLITE3MC_OMIT_AES_HARDWARE_SUPPORT=1` + `HAVE_CIPHER_AEGIS=0` on Android (Draftkeep uses ChaCha20-Poly1305) so `sqlite3mc` compiles cleanly with NDK 23.1 (`aarch64-linux-android` API 24).
+  - `src-tauri/build.rs` checks `CARGO_CFG_TARGET_FAMILY == "unix"` for `HAVE_USLEEP=1` and sets `SQLITE3MC_OMIT_AES_HARDWARE_SUPPORT=1` + `HAVE_CIPHER_AEGIS=0` on Android (DraftKeep uses ChaCha20-Poly1305) so `sqlite3mc` compiles cleanly with NDK 23.1 (`aarch64-linux-android` API 24).
 - **Onboarding & OEM notes (sideloaded APKs)**:
-  - **Android 13+ Restricted Settings**: After installing an APK from GitHub Releases, open **App Info -> menu (⋮) -> Allow restricted settings** before enabling Draftkeep under **Settings -> Accessibility**.
-  - **Samsung One UI / OEM battery killers**: Set Draftkeep battery usage to **Unrestricted** so the OS does not stop `DraftkeepAccessibilityService` in the background.
+  - **Android 13+ Restricted Settings**: After installing an APK from GitHub Releases, open **App Info -> menu (⋮) -> Allow restricted settings** before enabling DraftKeep under **Settings -> Accessibility**.
+  - **Samsung One UI / OEM battery killers**: Set DraftKeep battery usage to **Unrestricted** so the OS does not stop `DraftkeepAccessibilityService` in the background.
 - **Launch on boot / package update**:
   - Supersedes the earlier autostart-hiding note in `add-android-mobile-support`: `Storage` exposes **Start automatically after reboot** (`supports_autostart = true` on desktop and Android; `false` only on iOS).
   - `BootReceiver` (`RECEIVE_BOOT_COMPLETED`, `android:directBootAware="false"`, `android:exported="true"`) handles post-unlock `ACTION_BOOT_COMPLETED` and `ACTION_MY_PACKAGE_REPLACED` using `goAsync()` on a daemon thread, never launching an Activity.
@@ -67,4 +67,4 @@
 - **Physical-device debug workflow (`tauri` MCP bridge)**:
   - `tauri-plugin-mcp-bridge` is registered behind `#[cfg(debug_assertions)]` bound to `127.0.0.1:9223`. Forward USB traffic via `adb forward tcp:9223 tcp:9223` before starting `driver_session`.
   - Follow-up before public release signing: move `"mcp-bridge:default"` out of release capability ACLs in `src-tauri/capabilities/default.json` and finalize deterministic Android `versionCode` derivation in `scripts/bump-version.mjs`.
-- **Distribution & updates**: Signed APKs distributed via GitHub Releases (Play Store restricts non-disability `AccessibilityService`); in-app Updates tab on Android is link-only and opens official Draftkeep GitHub Releases.
+- **Distribution & updates**: Signed APKs distributed via GitHub Releases (Play Store restricts non-disability `AccessibilityService`); in-app Updates tab on Android is link-only and opens official DraftKeep GitHub Releases.

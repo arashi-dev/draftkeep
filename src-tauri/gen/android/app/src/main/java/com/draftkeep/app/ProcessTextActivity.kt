@@ -5,7 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 
 /**
- * Handles Android `ACTION_PROCESS_TEXT` selections by forwarding highlighted text into Draftkeep
+ * Handles Android `ACTION_PROCESS_TEXT` selections by forwarding highlighted text into DraftKeep
  * for inspection, search against history, or copying without altering the source text.
  */
 class ProcessTextActivity : Activity() {

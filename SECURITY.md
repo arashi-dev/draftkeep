@@ -1,6 +1,6 @@
 # Security Policy
 
-Draftkeep handles sensitive user input locally. Security and privacy regressions are treated as high priority.
+DraftKeep handles sensitive user input locally. Security and privacy regressions are treated as high priority.
 
 ## Supported Versions
 
