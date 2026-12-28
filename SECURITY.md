@@ -23,7 +23,7 @@ You can expect an initial response within **7 days**, followed by a coordinated 
 
 ## Core Security Guarantees & Threat Model
 
-- **Local-only storage**: Drafts, history, and configuration never leave your device. The WebView runs with `connect-src 'none'` and minimal Tauri capabilities (no HTTP, shell, or arbitrary filesystem access).
+- **Local-only storage**: Drafts, history, and configuration never leave your device. The WebView runs with `connect-src 'none'` and minimal Tauri capabilities (no HTTP, shell, or arbitrary filesystem access). Android release APKs additionally omit `android.permission.INTERNET`, `ACCESS_LOCAL_NETWORK`, `WAKE_LOCK`, and `POST_NOTIFICATIONS` (CI-enforced via `aapt2 dump permissions`), keeping only `RECEIVE_BOOT_COMPLETED` for optional launch-on-boot; opening GitHub Releases on Android hands the URL off to the system browser via OS `ACTION_VIEW` intent rather than making in-app network requests.
 - **Encryption at rest**: Statically linked SQLite3 Multiple Ciphers (`ChaCha20-Poly1305`) with `WAL` (`synchronous = FULL`), `secure_delete = ON`, and `temp_store = MEMORY`.
 - **Fail-closed key management**:
   - **Desktop**: 256-bit random master key stored in the native OS credential store (Windows Credential Manager, macOS Keychain, Linux Secret Service). No plaintext fallback if unavailable.

@@ -286,6 +286,14 @@ jobs:
             echo "::error::apksigner not found under $SDK_DIR/build-tools" >&2
             exit 1
           fi
+          AAPT2="$(dirname "$APKSIGNER")/aapt2"
+          if [ ! -x "$AAPT2" ]; then
+            AAPT2="$(find "$SDK_DIR/build-tools" -maxdepth 2 -type f -name aapt2 | sort -V | tail -n 1 || true)"
+          fi
+          if [ -z "$AAPT2" ] || [ ! -x "$AAPT2" ]; then
+            echo "::error::aapt2 not found under $SDK_DIR/build-tools" >&2
+            exit 1
+          fi
 
           NDK_DIR="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-${ANDROID_NDK_LATEST_HOME:-}}}"
           if [ -z "$NDK_DIR" ] || [ ! -d "$NDK_DIR" ]; then
@@ -308,6 +316,7 @@ jobs:
           echo "Using Android SDK: $SDK_DIR"
           echo "Using Android NDK: $NDK_DIR"
           echo "Using apksigner: $APKSIGNER"
+          echo "Using aapt2: $AAPT2"
 
           {
             echo "ANDROID_HOME=$SDK_DIR"
@@ -315,6 +324,7 @@ jobs:
             echo "ANDROID_NDK_HOME=$NDK_DIR"
             echo "NDK_HOME=$NDK_DIR"
             echo "APKSIGNER=$APKSIGNER"
+            echo "AAPT2=$AAPT2"
           } >> "$GITHUB_ENV"
 
           TARGETS=(
@@ -392,6 +402,19 @@ jobs:
             fi
             echo "Verifying signature for $SRC..."
             "$APKSIGNER" verify --print-certs "$SRC"
+            echo "Verifying offline permissions for $SRC..."
+            PERMS="$("$AAPT2" dump permissions "$SRC")"
+            echo "$PERMS"
+            for FORBIDDEN in \
+              "android.permission.INTERNET" \
+              "android.permission.ACCESS_LOCAL_NETWORK" \
+              "android.permission.WAKE_LOCK" \
+              "android.permission.POST_NOTIFICATIONS"; do
+              if printf '%s\n' "$PERMS" | grep -Eq "name='${FORBIDDEN}'"; then
+                echo "::error::Forbidden permission '$FORBIDDEN' found in release APK: $SRC" >&2
+                exit 1
+              fi
+            done
             cp "$SRC" "$OUT_DIR/DraftKeep_${VERSION}_${ABI}.apk"
           done
 

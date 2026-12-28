@@ -42,7 +42,6 @@ use tauri::Emitter;
 pub fn run() {
     let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
-        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init());
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -53,6 +52,7 @@ pub fn run() {
             autostart_builder.macos_launcher(tauri_plugin_autostart::MacosLauncher::LaunchAgent);
 
         builder = builder
+            .plugin(tauri_plugin_notification::init())
             .plugin(tauri_plugin_global_shortcut::Builder::new().build())
             .plugin(tauri_plugin_updater::Builder::new().build())
             .plugin(autostart_builder.build());

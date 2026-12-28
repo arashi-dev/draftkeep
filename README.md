@@ -83,7 +83,8 @@ No custom keyboard required. DraftKeep runs as an OS-managed `AccessibilityServi
 - **Contextual floating pill** — draggable `TYPE_ACCESSIBILITY_OVERLAY` (no draw-over-apps permission needed).
 - **Screenshot-protected quick sheet** — sets `FLAG_SECURE` and filters drafts to the active app by default.
 - **Quick Settings tiles & selection menu** — one-tap **Pause / Resume**, **Open DraftKeep**, and `ACTION_PROCESS_TEXT` lookup.
-- **Sideloaded APK** — distributed via GitHub Releases. On Android 13+, enable **App Info → ⋮ → Allow restricted settings** before turning on Accessibility.
+- **Strictly offline release APK** — omits `INTERNET`, `ACCESS_LOCAL_NETWORK`, `WAKE_LOCK`, and `POST_NOTIFICATIONS` (enforced in release CI via `aapt2 dump permissions`). Opening the Releases link hands off to your system browser instead of making in-app network requests.
+- **Sideloaded APK** — distributed via GitHub Releases. Installing an APK that declares `BIND_ACCESSIBILITY_SERVICE` from a browser or file manager can trigger Google Play Protect's **Enhanced Fraud Protection** block ("Got it" only): install via `adb install -r <apk>`, temporarily pause **Play Store → Play Protect → Scan apps with Play Protect**, or use a Shizuku-backed installer (see [Android notes](docs/platform-notes.md#android-sideloaded-apk-via-github-releases)). On Android 13+, also enable **App Info → ⋮ → Allow restricted settings** before turning on Accessibility.
 
 ---
 
