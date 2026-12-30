@@ -116,8 +116,8 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
         }
     }
 
-    private fun screenMetrics(): Triple<Int, Int, Int> {
-        val (width, fullHeight, topInset, bottomInset) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+    private fun baseScreenBounds(): IntArray {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val metrics = wm.currentWindowMetrics
             val sysInsets = metrics.windowInsets.getInsetsIgnoringVisibility(
                 WindowInsets.Type.systemBars()
@@ -127,27 +127,70 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
             val dm = service.resources.displayMetrics
             intArrayOf(dm.widthPixels, dm.heightPixels, dp(28), dp(48))
         }
+    }
 
-        // AccessibilityService windows report the live IME rectangle even when WindowInsets does not.
-        var imeTop = fullHeight - bottomInset
+    private fun collectImeRects(): List<IntBounds> {
+        val result = ArrayList<IntBounds>()
         try {
             val rect = Rect()
             for (win in service.windows) {
                 if (win.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
                     win.getBoundsInScreen(rect)
-                    if (rect.top in (topInset + dp(120)) until imeTop) {
-                        imeTop = rect.top
-                    }
+                    result.add(IntBounds(rect.left, rect.top, rect.right, rect.bottom))
                 }
             }
         } catch (_: Throwable) {
-            // Fall back to system bar bounds.
+            // Return whatever rects were read before the window list changed.
         }
-        val safeBottom = imeTop.coerceAtLeast(topInset + dp(180))
+        return result
+    }
+
+    private fun currentImeLayout(
+        width: Int,
+        topInset: Int,
+        bottomBoundary: Int,
+        imeRects: List<IntBounds> = collectImeRects()
+    ): ImeLayout = evaluateImeWindows(
+        imeRects = imeRects,
+        width = width,
+        topInset = topInset,
+        bottomBoundary = bottomBoundary,
+        minImeHeightPx = dp(100),
+        dockedBottomTolerancePx = dp(24),
+        minTopClearancePx = dp(120)
+    )
+
+    fun isImeWindowVisible(): Boolean {
+        val bounds = baseScreenBounds()
+        return currentImeLayout(bounds[0], bounds[2], bounds[1] - bounds[3]).isVisible
+    }
+
+    fun describeImeState(): Pair<Boolean, String> {
+        val bounds = baseScreenBounds()
+        val bottomBoundary = bounds[1] - bounds[3]
+        val rects = collectImeRects()
+        val layout = currentImeLayout(bounds[0], bounds[2], bottomBoundary, rects)
+        val detail = "screen=${bounds[0]}x${bounds[1]} top=${bounds[2]} bottom=$bottomBoundary minH=${dp(100)} rects=$rects imeTop=${layout.imeTop}"
+        return layout.isVisible to detail
+    }
+
+    private fun screenMetrics(): Triple<Int, Int, Int> {
+        val bounds = baseScreenBounds()
+        val width = bounds[0]
+        val fullHeight = bounds[1]
+        val topInset = bounds[2]
+        val bottomInset = bounds[3]
+        val bottomBoundary = fullHeight - bottomInset
+
+        // AccessibilityService windows report the live IME rectangle even when WindowInsets does not.
+        val imeLayout = currentImeLayout(width, topInset, bottomBoundary)
+        val safeBottom = imeLayout.imeTop.coerceAtLeast(topInset + dp(180))
         return Triple(width, safeBottom, fullHeight - safeBottom)
     }
 
     fun isExpanded(): Boolean = sheetView != null
+
+    fun isPillVisible(): Boolean = pillView != null
 
     fun isOverlayVisible(): Boolean = pillView != null || sheetView != null
 
@@ -296,6 +339,10 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
 
     fun hide() {
         collapseSheet()
+        removePillView()
+    }
+
+    fun hidePillOnly() {
         removePillView()
     }
 
@@ -581,7 +628,7 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
             sheetView = null
             sheetIsDark = null
             sheetParams = null
-            showPill(target)
+            service.onSheetClosed()
         }
     }
 
@@ -643,14 +690,8 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
     }
 
     private fun collapseSheetAndRestorePill() {
-        val target = currentTarget
         collapseSheet()
-        if (target != null && !DraftkeepNative.isPaused() &&
-            !service.isPillTemporarilyHiddenFor(target) &&
-            DraftkeepNative.isPillEnabledForApp(target.appId, target.appLabel)
-        ) {
-            showPill(target)
-        }
+        service.onSheetClosed()
     }
 
     private fun reloadEntries() {
@@ -764,7 +805,7 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
                     val content = fetchEntryContent(id) ?: preview
                     collapseSheet()
                     service.restoreText(content, forceReplace = targetEmpty)
-                    showPill(target)
+                    service.onSheetClosed()
                 }
             }
             actions.addView(primaryBtn)
@@ -780,7 +821,7 @@ class FloatingPillController(private val service: DraftkeepAccessibilityService)
                         val content = fetchEntryContent(id) ?: preview
                         collapseSheet()
                         service.restoreText(content, forceReplace = true)
-                        showPill(target)
+                        service.onSheetClosed()
                     }
                 }
                 actions.addView(replaceBtn)

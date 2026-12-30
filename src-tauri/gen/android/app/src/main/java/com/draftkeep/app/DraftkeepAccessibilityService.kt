@@ -58,6 +58,7 @@ class DraftkeepAccessibilityService : AccessibilityService() {
     private var pendingEmptyKey: String? = null
     private var pendingHideRunnable: Runnable? = null
     private var currentTargetRef: TargetFieldRef? = null
+    private var lastLoggedImeVisible: Boolean? = null
     @Volatile
     private var temporarilyHiddenPkg: String? = null
     @Volatile
@@ -181,11 +182,21 @@ class DraftkeepAccessibilityService : AccessibilityService() {
             clearTemporaryHide()
             pillController?.refreshTheme()
             val target = currentTargetRef ?: return@post
-            if (DraftkeepNative.isPaused() || !DraftkeepNative.isPillEnabledForApp(target.appId, target.appLabel)) {
-                pillController?.hide()
-            } else {
-                pillController?.showPill(target)
+            if (pillController?.isExpanded() == true) {
+                if (DraftkeepNative.isPaused() || !DraftkeepNative.isPillEnabledForApp(target.appId, target.appLabel)) {
+                    pillController?.hide()
+                }
+                return@post
             }
+            syncPillVisibility(target)
+        }
+    }
+
+    fun onSheetClosed() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            syncPillVisibility(currentTargetRef)
+        } else {
+            handler.post { syncPillVisibility(currentTargetRef) }
         }
     }
 
@@ -266,6 +277,12 @@ class DraftkeepAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        // Handle window-list changes before null-package and IME-package filters so soft-keyboard
+        // open/close transitions are observed even when input focus remains unchanged.
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            handleWindowsChanged()
+            return
+        }
         val pkg = event.packageName?.toString() ?: return
         if (pkg.isBlank()) return
 
@@ -395,7 +412,6 @@ class DraftkeepAccessibilityService : AccessibilityService() {
             return
         }
 
-        cancelPendingHide()
         if (temporarilyHiddenContextKey != null && temporarilyHiddenContextKey != contextKey) {
             clearTemporaryHide()
         }
@@ -444,15 +460,7 @@ class DraftkeepAccessibilityService : AccessibilityService() {
         )
         currentTargetRef = targetRef
 
-        if (!isPillTemporarilyHiddenFor(targetRef) && DraftkeepNative.isPillEnabledForApp(nodePkg, nodeLabel)) {
-            try {
-                pillController?.showPill(targetRef)
-            } catch (t: Throwable) {
-                Log.w(TAG, "Failed to update floating pill", t)
-            }
-        } else {
-            pillController?.hide()
-        }
+        syncPillVisibility(targetRef)
 
         if (isEmpty && lastNonEmptyKey == contextKey) {
             // Debounce transient non-empty -> empty snapshots caused by IME / layout churn.
@@ -521,8 +529,135 @@ class DraftkeepAccessibilityService : AccessibilityService() {
             ?: "${node.className ?: "edit"}@${node.windowId}"
         val ref = TargetFieldRef(pkg, label, node.windowId, el, isNodeEffectivelyEmpty(node))
         currentTargetRef = ref
-        if (DraftkeepNative.isPillEnabledForApp(pkg, label)) {
-            pillController?.showPill(ref)
+        syncPillVisibility(ref)
+    }
+
+    private fun handleWindowsChanged() {
+        if (DraftkeepNative.isPaused() || MainActivity.isInForeground) return
+        val controller = pillController ?: return
+        if (controller.isExpanded()) return
+
+        val imeVisible = readImeVisibleWithDebugLog(controller)
+        if (!imeVisible) {
+            if (controller.isPillVisible()) {
+                scheduleHidePill()
+            }
+            return
+        }
+
+        cancelPendingHide()
+        val live = findLiveInputFocusNode()
+        if (live == null || !isEditableCandidate(live)) {
+            if (controller.isPillVisible()) {
+                scheduleHidePill()
+            }
+            return
+        }
+        val livePkg = live.packageName?.toString() ?: return
+        if (livePkg == packageName || imePackages.contains(livePkg)) {
+            if (controller.isPillVisible()) {
+                controller.hide()
+                currentTargetRef = null
+            }
+            return
+        }
+        if (isSensitiveNode(live)) {
+            cancelPendingEmpty()
+            cancelPendingHide()
+            controller.hide()
+            currentTargetRef = null
+            return
+        }
+
+        val nodeLabel = resolveAppLabel(livePkg)
+        val winId = live.windowId.takeIf { it >= 0 } ?: currentTargetRef?.windowId ?: 0
+        val elementId = live.viewIdResourceName?.takeIf { it.isNotBlank() }
+            ?: "${live.className ?: "edit"}@$winId"
+        val contextKey = "$livePkg|$winId|$elementId"
+        if (temporarilyHiddenContextKey != null && temporarilyHiddenContextKey != contextKey) {
+            clearTemporaryHide()
+        }
+        val existing = currentTargetRef
+        val targetRef = if (existing != null &&
+            "${existing.appId}|${existing.windowId}|${existing.elementId}" == contextKey
+        ) {
+            existing
+        } else {
+            TargetFieldRef(
+                appId = livePkg,
+                appLabel = nodeLabel,
+                windowId = winId,
+                elementId = elementId,
+                isCurrentlyEmpty = isNodeEffectivelyEmpty(live)
+            )
+        }
+        currentTargetRef = targetRef
+        syncPillVisibility(targetRef, imeVisibleOverride = true)
+    }
+
+    private fun readImeVisibleWithDebugLog(controller: FloatingPillController): Boolean {
+        if (!BuildConfig.DEBUG) {
+            return controller.isImeWindowVisible()
+        }
+        val (visible, detail) = controller.describeImeState()
+        if (visible != lastLoggedImeVisible) {
+            lastLoggedImeVisible = visible
+            Log.d(TAG, "imeVisible=$visible $detail pill=${controller.isPillVisible()} sheet=${controller.isExpanded()}")
+        }
+        return visible
+    }
+
+    private fun syncPillVisibility(target: TargetFieldRef?, imeVisibleOverride: Boolean? = null) {
+        val controller = pillController ?: return
+        if (target == null || DraftkeepNative.isPaused() ||
+            !DraftkeepNative.isPillEnabledForApp(target.appId, target.appLabel)
+        ) {
+            cancelPendingHide()
+            controller.hide()
+            return
+        }
+        if (isPillTemporarilyHiddenFor(target)) {
+            cancelPendingHide()
+            controller.hide()
+            return
+        }
+        if (controller.isExpanded()) {
+            controller.refreshTheme()
+            return
+        }
+        val imeVisible = imeVisibleOverride ?: readImeVisibleWithDebugLog(controller)
+        if (!imeVisible) {
+            if (controller.isPillVisible()) {
+                scheduleHidePill()
+            }
+            return
+        }
+        cancelPendingHide()
+        val wasVisible = controller.isPillVisible()
+        try {
+            controller.showPill(target)
+            if (BuildConfig.DEBUG && !wasVisible && controller.isPillVisible()) {
+                Log.d(TAG, "pillShown pkg=${target.appId} el=${target.elementId}")
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to update floating pill", t)
+        }
+    }
+
+    private fun findLiveInputFocusNode(): AccessibilityNodeInfo? {
+        val root = try {
+            rootInActiveWindow
+        } catch (_: Throwable) {
+            null
+        }
+        return if (root != null) {
+            try {
+                root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            } catch (_: Throwable) {
+                null
+            }
+        } else {
+            findEditableFocusedNode(currentTargetRef)
         }
     }
 
@@ -767,18 +902,29 @@ class DraftkeepAccessibilityService : AccessibilityService() {
         if (pendingHideRunnable != null) return
         val r = Runnable {
             pendingHideRunnable = null
-            // Double-check live focus before hiding so transient transitions never flicker.
-            val live = try {
-                rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            } catch (_: Throwable) {
-                null
+            val controller = pillController ?: return@Runnable
+            if (controller.isExpanded()) {
+                return@Runnable
             }
-            if (live == null || !isEditableCandidate(live) || isSensitiveNode(live) ||
+            // Double-check live focus before hiding so transient transitions never flicker.
+            val live = findLiveInputFocusNode()
+            val focusInvalid = live == null || !isEditableCandidate(live) || isSensitiveNode(live) ||
                 live.packageName?.toString() == packageName
-            ) {
+            if (focusInvalid) {
                 clearTemporaryHide()
-                pillController?.hide()
+                if (BuildConfig.DEBUG && controller.isOverlayVisible()) {
+                    Log.d(TAG, "pillHidden reason=focus_lost")
+                }
+                controller.hide()
                 currentTargetRef = null
+                return@Runnable
+            }
+            if (!readImeVisibleWithDebugLog(controller)) {
+                if (BuildConfig.DEBUG && controller.isPillVisible()) {
+                    Log.d(TAG, "pillHidden reason=ime_hidden pkg=${currentTargetRef?.appId}")
+                }
+                // Focus stayed on the same editable input; keep target and session-hide intact.
+                controller.hidePillOnly()
             }
         }
         pendingHideRunnable = r
