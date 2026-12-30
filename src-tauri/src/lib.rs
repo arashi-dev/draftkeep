@@ -116,6 +116,7 @@ pub fn run() {
                     core: core.clone(),
                     hotkey_notice: Mutex::new(None),
                     pending_settings_tab: Mutex::new(None),
+                    settings_creating: std::sync::atomic::AtomicBool::new(false),
                     active_icon: active_icon.clone(),
                     paused_icon: paused_icon.clone(),
                 });

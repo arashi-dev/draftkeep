@@ -2,6 +2,8 @@ use crate::config::{AppConfig, ThemeMode};
 pub use crate::runtime::{AppStatus, CoreRuntime};
 use crate::storage::{EntryDetail, EntrySummary, SearchFilters};
 use serde::{Deserialize, Serialize};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tauri::image::Image;
@@ -25,6 +27,8 @@ pub struct AppState {
     pub core: Arc<CoreRuntime>,
     pub hotkey_notice: Mutex<Option<String>>,
     pub pending_settings_tab: Mutex<Option<String>>,
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    pub settings_creating: AtomicBool,
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     pub active_icon: Image<'static>,
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -103,6 +107,39 @@ pub fn toggle_overlay(app: &AppHandle) {
 }
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SettingsOpenAction {
+    FocusExisting,
+    Create,
+    AlreadyCreating,
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn plan_settings_open(window_exists: bool, creating_flag: &AtomicBool) -> SettingsOpenAction {
+    if window_exists {
+        return SettingsOpenAction::FocusExisting;
+    }
+    if creating_flag
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_ok()
+    {
+        SettingsOpenAction::Create
+    } else {
+        SettingsOpenAction::AlreadyCreating
+    }
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+struct CreatingGuard<'a>(&'a AtomicBool);
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+impl Drop for CreatingGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn open_settings_window(app: &AppHandle, initial_tab: Option<&str>) {
     let state = app.state::<AppState>();
     let theme = state.core.current_config().theme;
@@ -110,25 +147,58 @@ pub fn open_settings_window(app: &AppHandle, initial_tab: Option<&str>) {
     if let Some(tab) = initial_tab {
         *state.pending_settings_tab.lock().unwrap() = Some(tab.to_string());
     }
-    if let Some(win) = app.get_webview_window(SETTINGS_LABEL) {
-        let _ = win.set_theme(native);
-        let _ = win.show();
-        let _ = win.set_focus();
-        if let Some(tab) = initial_tab {
-            let _ = win.emit("settings-navigate", tab.to_string());
+    let existing = app.get_webview_window(SETTINGS_LABEL);
+    match plan_settings_open(existing.is_some(), &state.settings_creating) {
+        SettingsOpenAction::FocusExisting => {
+            if let Some(win) = existing {
+                let _ = win.set_theme(native);
+                let _ = win.show();
+                let _ = win.set_focus();
+                if let Some(tab) = initial_tab {
+                    let _ = win.emit("settings-navigate", tab.to_string());
+                }
+            }
         }
-        return;
-    }
-    if let Ok(win) =
-        WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App("settings.html".into()))
-            .title("DraftKeep — History & Settings")
-            .inner_size(960.0, 660.0)
-            .min_inner_size(760.0, 520.0)
-            .theme(native)
-            .center()
-            .build()
-    {
-        let _ = win.set_theme(native);
+        SettingsOpenAction::AlreadyCreating => {}
+        SettingsOpenAction::Create => {
+            let app_handle = app.clone();
+            if let Err(err) = std::thread::Builder::new()
+                .name("draftkeep-settings-win".to_string())
+                .spawn(move || {
+                    let state = app_handle.state::<AppState>();
+                    let _creating_guard = CreatingGuard(&state.settings_creating);
+
+                    match WebviewWindowBuilder::new(
+                        &app_handle,
+                        SETTINGS_LABEL,
+                        WebviewUrl::App("settings.html".into()),
+                    )
+                    .title("DraftKeep — History & Settings")
+                    .inner_size(960.0, 660.0)
+                    .min_inner_size(760.0, 520.0)
+                    .theme(native)
+                    .visible(false)
+                    .center()
+                    .build()
+                    {
+                        Ok(win) => {
+                            let _ = win.show();
+                            let _ = win.set_focus();
+                            let pending = state.pending_settings_tab.lock().unwrap().clone();
+                            if let Some(tab) = pending {
+                                let _ = win.emit("settings-navigate", tab);
+                            }
+                        }
+                        Err(err) => {
+                            eprintln!("[draftkeep] Failed to create settings window: {}", err);
+                        }
+                    }
+                })
+            {
+                state.settings_creating.store(false, Ordering::SeqCst);
+                eprintln!("[draftkeep] Failed to spawn settings window thread: {}", err);
+            }
+        }
     }
 }
 
@@ -380,7 +450,7 @@ pub fn open_release_page(app: AppHandle, url: Option<String>) -> Result<(), Stri
 }
 
 #[tauri::command]
-pub fn open_settings_updates(app: AppHandle) {
+pub async fn open_settings_updates(app: AppHandle) {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if let Some(overlay) = app.get_webview_window(OVERLAY_LABEL) {
         let _ = overlay.hide();
@@ -437,3 +507,61 @@ pub fn open_battery_settings() -> Result<(), String> {
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[allow(dead_code)]
 fn _assert_tray_type(_: &TrayIcon) {}
+
+#[cfg(all(test, not(any(target_os = "android", target_os = "ios"))))]
+mod tests {
+    use super::*;
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+
+    #[test]
+    fn settings_open_plan_focuses_existing_without_acquiring_guard() {
+        let creating = AtomicBool::new(false);
+        assert_eq!(
+            plan_settings_open(true, &creating),
+            SettingsOpenAction::FocusExisting
+        );
+        assert!(!creating.load(Ordering::SeqCst));
+
+        creating.store(true, Ordering::SeqCst);
+        assert_eq!(
+            plan_settings_open(true, &creating),
+            SettingsOpenAction::FocusExisting
+        );
+        assert!(creating.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn settings_open_plan_enforces_single_flight_and_resets_on_drop() {
+        let creating = AtomicBool::new(false);
+        assert_eq!(
+            plan_settings_open(false, &creating),
+            SettingsOpenAction::Create
+        );
+        assert!(creating.load(Ordering::SeqCst));
+
+        {
+            let _guard = CreatingGuard(&creating);
+            assert_eq!(
+                plan_settings_open(false, &creating),
+                SettingsOpenAction::AlreadyCreating
+            );
+        }
+
+        assert!(!creating.load(Ordering::SeqCst));
+        assert_eq!(
+            plan_settings_open(false, &creating),
+            SettingsOpenAction::Create
+        );
+    }
+
+    #[test]
+    fn creating_guard_resets_flag_on_panic() {
+        let creating = AtomicBool::new(true);
+        let result = catch_unwind(AssertUnwindSafe(|| {
+            let _guard = CreatingGuard(&creating);
+            panic!("simulated build panic");
+        }));
+        assert!(result.is_err());
+        assert!(!creating.load(Ordering::SeqCst));
+    }
+}
